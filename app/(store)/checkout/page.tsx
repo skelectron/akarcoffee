@@ -6,7 +6,6 @@ import { useCart } from "@/components/store/cart";
 import { WhatsAppIcon } from "@/components/store/Icons";
 import { useRegion } from "@/components/store/region";
 import { formatAmount, grams, money } from "@/lib/format";
-import { SITE, waLink } from "@/lib/site";
 
 function orderNumber() {
   const d = new Date();
@@ -20,10 +19,10 @@ function orderNumber() {
  */
 export default function CheckoutPage() {
   const { items, subtotal, ready, clear } = useCart();
-  const { region, t } = useRegion();
+  const { region, t, site, wa } = useRegion();
   const [sent, setSent] = useState<{ number: string; link: string } | null>(null);
   const id = region === "id";
-  const freeShip = id && subtotal.idr >= SITE.freeShippingIdr;
+  const freeShip = id && site.freeShippingIdr > 0 && subtotal.idr >= site.freeShippingIdr;
   const shippingText = id ? (freeShip ? t.shippingFree : t.shippingLater) : t.shippingIntl;
 
   if (sent) {
@@ -34,7 +33,7 @@ export default function CheckoutPage() {
         <p className="mx-auto mt-4 max-w-md text-muted">{t.orderNext}</p>
         {id && (
           <div className="mx-auto mt-8 max-w-sm space-y-3 text-left">
-            {SITE.banks.map((b) => (
+            {site.banks.map((b) => (
               <div key={b.bank} className="rounded-2xl border border-linen bg-white/60 p-4">
                 <p className="text-xs uppercase tracking-wider text-muted">{b.bank}</p>
                 <p className="font-display text-2xl text-bark">{b.number}</p>
@@ -83,7 +82,7 @@ export default function CheckoutPage() {
     ]
       .filter((l) => l !== false && l !== undefined)
       .join("\n");
-    const link = waLink(msg);
+    const link = wa(msg);
     window.open(link, "_blank", "noopener");
     clear();
     setSent({ number, link });

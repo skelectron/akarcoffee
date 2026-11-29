@@ -1,11 +1,12 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Grind, Roast } from "@/lib/catalog";
+import type { Grind, Roast } from "@/lib/coffee";
 import type { Price } from "@/lib/format";
 
 export type CartItem = {
-  /** `${slug}:${grams}:${grind}` */
+  /** `${variantId}:${grind}` */
   id: string;
+  variantId: number;
   slug: string;
   name: string;
   brand: string;
@@ -34,7 +35,7 @@ type CartCtx = {
 };
 
 const Ctx = createContext<CartCtx | null>(null);
-const KEY = "akar_cart";
+const KEY = "akar_cart_v2"; // v2: items carry variantId
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);

@@ -1,4 +1,4 @@
-import type { Roast } from "@/lib/catalog";
+import type { Roast } from "@/lib/coffee";
 
 const ROAST_DOTS: Record<Roast, number> = { light: 1, medium: 2, "medium-dark": 3, dark: 4 };
 

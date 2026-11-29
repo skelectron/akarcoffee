@@ -8,15 +8,15 @@ import { tx } from "@/lib/i18n";
 import { getDict } from "@/lib/region";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const b = getBrand((await params).slug);
+  const b = await getBrand((await params).slug);
   return b ? { title: b.name, description: b.story.en } : {};
 }
 
 export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
-  const b = getBrand((await params).slug);
-  if (!b) notFound();
+  const b = await getBrand((await params).slug);
+  if (!b || !b.active) notFound();
   const { region, t } = await getDict();
-  const items = listProducts({ brand: b.slug });
+  const items = await listProducts({ brand: b.slug });
 
   return (
     <>
@@ -32,7 +32,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
             <div>
               <h1 className={`text-5xl md:text-6xl ${b.own ? "font-logo tracking-wide" : "font-display text-bark"}`}>{b.name}</h1>
               <p className={`mt-1 text-xs uppercase tracking-[0.25em] ${b.own ? "text-clay" : "text-muted"}`}>
-                {t.basedIn} {b.city} · {t.since} {b.since}
+                {t.basedIn} {b.city}{b.since ? ` · ${t.since} ${b.since}` : ""}
               </p>
             </div>
           </div>

@@ -1,23 +1,26 @@
 "use client";
 import { useState } from "react";
-import { GRINDS, type Grind, type Roast, type Size } from "@/lib/catalog";
+import type { Size } from "@/lib/catalog";
+import { GRINDS, type Grind, type Roast } from "@/lib/coffee";
 import { grams, money } from "@/lib/format";
 import { useCart } from "./cart";
 import { QtyStepper } from "./CartDrawer";
 import { useRegion } from "./region";
 
+type BuySize = Pick<Size, "id" | "grams" | "price" | "stock">;
+
 export function ProductBuy({
   product,
 }: {
-  product: { slug: string; name: string; brand: string; brandColor: string; own: boolean; roast: Roast; origin: string; sizes: Size[] };
+  product: { slug: string; name: string; brand: string; brandColor: string; own: boolean; roast: Roast; origin: string; sizes: BuySize[] };
 }) {
   const { add } = useCart();
   const { region, t } = useRegion();
   const first = product.sizes.find((s) => s.stock > 0) ?? product.sizes[0];
-  const [g, setG] = useState(first.grams);
+  const [sizeId, setSizeId] = useState(first.id);
   const [grind, setGrind] = useState<Grind>("whole");
   const [qty, setQty] = useState(1);
-  const size = product.sizes.find((s) => s.grams === g)!;
+  const size = product.sizes.find((s) => s.id === sizeId) ?? first;
 
   return (
     <div className="space-y-7">
@@ -28,13 +31,13 @@ export function ProductBuy({
         <div className="flex flex-wrap gap-2">
           {product.sizes.map((s) => (
             <button
-              key={s.grams}
+              key={s.id}
               onClick={() => {
-                setG(s.grams);
+                setSizeId(s.id);
                 setQty(1);
               }}
-              aria-pressed={g === s.grams}
-              className={`min-w-20 rounded-full border px-5 py-2.5 text-sm transition ${g === s.grams ? "border-bark bg-bark text-cream" : "border-linen hover:border-bark"} ${s.stock <= 0 ? "text-clay line-through" : ""}`}
+              aria-pressed={size.id === s.id}
+              className={`min-w-20 rounded-full border px-5 py-2.5 text-sm transition ${size.id === s.id ? "border-bark bg-bark text-cream" : "border-linen hover:border-bark"} ${s.stock <= 0 ? "text-clay line-through" : ""}`}
             >
               {grams(s.grams)}
             </button>
@@ -69,7 +72,8 @@ export function ProductBuy({
           disabled={size.stock <= 0}
           onClick={() =>
             add({
-              id: `${product.slug}:${size.grams}:${grind}`,
+              id: `${size.id}:${grind}`,
+              variantId: size.id,
               slug: product.slug,
               name: product.name,
               brand: product.brand,

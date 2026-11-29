@@ -30,7 +30,7 @@ export function ItemThumb({ it, className = "h-24 w-20" }: { it: CartItem; class
 
 export function CartDrawer() {
   const { items, subtotal, drawerOpen, setDrawerOpen, setQty, remove } = useCart();
-  const { region, t } = useRegion();
+  const { region, t, shippingNote } = useRegion();
   if (!drawerOpen) return null;
   return (
     <div className="fixed inset-0 z-50">
@@ -75,7 +75,7 @@ export function CartDrawer() {
                 <span className="text-muted">{t.subtotal}</span>
                 <span className="font-medium">{money(subtotal, region)}</span>
               </div>
-              <p className="text-xs text-muted">{t.shippingNote}</p>
+              <p className="text-xs text-muted">{shippingNote}</p>
               <Link href="/checkout" onClick={() => setDrawerOpen(false)} className="btn-primary w-full">{t.checkout}</Link>
               <Link href="/cart" onClick={() => setDrawerOpen(false)} className="btn-ghost w-full">{t.viewBag}</Link>
             </div>

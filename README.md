@@ -27,20 +27,34 @@ Text lives in `lib/i18n.ts`. Bilingual product text is stored as `{ id, en }`.
 | `/wholesale` | Cafés, offices, roasters who want to be listed, importers |
 | `/about` | Story |
 
-## Catalog
+## Back office (`/admin`)
 
-The catalog is static in `lib/catalog.ts` (`BRANDS`, `PRODUCTS`). **Only Akar Coffee is real. The other roasters and their products are sample data.** Replace them with the brands you actually carry. Each product has its own IDR and USD price per size.
+Log in at **/admin**. The first admin account is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` the first time the database is empty. Change the password in Pengaturan → Akun saya.
+
+| Menu | What it does |
+|---|---|
+| Dashboard | Product and roaster counts, low stock, latest stock moves, stock value (owned vs consignment) |
+| Produk | Roaster, origin, process, roast, tasting notes and description in ID + EN, label, and sizes with IDR + USD price, cost and minimum stock |
+| Roaster | Roaster page text, label colour, and supply model: own roast, **beli putus** (bought outright) or **konsinyasi** (consignment, with a commission %) |
+| Stok & Riwayat | Receive goods, adjust stock, stock count, and the history of every move |
+| Pengaturan | WhatsApp number, email, Instagram, bank accounts, free-shipping limit, top-bar text, users |
+
+**Roles.** *Admin* sees everything. *Staff* can manage products and stock but never sees costs, commissions or settings.
+
+**Consignment.** A size's *modal* (cost) is what we pay the roaster. When it is left empty on a consignment product, it is set to price minus the roaster's commission. A product can override its roaster's supply model.
+
+The tables are created automatically on the first request (`lib/db.ts`). The first run also fills the catalog from `lib/seed-data.ts`: Akar Coffee plus **sample** partner roasters with made-up products. Replace or hide the sample roasters in the admin.
 
 Until product photos are added, products show an illustrated coffee bag (`components/store/BagArt.tsx`) in the roaster's label colour.
 
 ## Run
 
-Needs Node.js 22+.
+Needs Node.js 22+. Local development uses an embedded Postgres (PGlite) in `data/`, so no database server is needed.
 
 ```bash
 npm install
-cp .env.example .env.local   # WhatsApp number, email, Instagram
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local   # PGlite database + local admin login
+npm run dev                  # http://localhost:3000, admin at /admin
 ```
 
 ## Deploy
@@ -54,6 +68,8 @@ npx vercel --prod
 
 ## Next steps
 - Real brands, products and photos
-- Database + admin (orders, stock per roaster, consignment payouts). The Rumah Sangkala back office can be ported.
+- Orders saved in the database, confirm → ship flow, consignment payout report, accounting (ported from Rumah Sangkala)
+- Etsy: listings and order sync
+- Product photo upload (Vercel Blob)
 - Online payment: Midtrans for Indonesia, PayPal/Stripe for worldwide
 - Shipping rates: RajaOngkir/Biteship for domestic, a courier API for international

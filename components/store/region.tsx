@@ -1,20 +1,33 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useTransition } from "react";
+import { rupiah } from "@/lib/format";
 import { DICTS, type Region } from "@/lib/i18n";
+import { waLink, type Site } from "@/lib/site";
 import { setRegion } from "@/app/(store)/actions";
 import { GlobeIcon } from "./Icons";
 
-const Ctx = createContext<Region>("intl");
+const Ctx = createContext<{ region: Region; site: Site } | null>(null);
 
-export function RegionProvider({ region, children }: { region: Region; children: React.ReactNode }) {
-  return <Ctx.Provider value={region}>{children}</Ctx.Provider>;
+export function RegionProvider({ region, site, children }: { region: Region; site: Site; children: React.ReactNode }) {
+  return <Ctx.Provider value={{ region, site }}>{children}</Ctx.Provider>;
 }
 
-/** Current shopping mode + its dictionary, for client components. */
+/** Current shopping mode, its dictionary and the shop settings, for client components. */
 export function useRegion() {
-  const region = useContext(Ctx);
-  return { region, t: DICTS[region] };
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useRegion must be inside RegionProvider");
+  const { region, site } = c;
+  const t = DICTS[region];
+  const min = site.freeShippingIdr ? rupiah(site.freeShippingIdr) : "";
+  return {
+    region,
+    t,
+    site,
+    wa: (text?: string) => waLink(site.whatsapp, text),
+    announcement: (region === "id" ? site.announcement.id : site.announcement.en) || t.announcement(min),
+    shippingNote: t.shippingNote(min),
+  };
 }
 
 /** "Indonesia · IDR" / "Worldwide · USD" toggle. */

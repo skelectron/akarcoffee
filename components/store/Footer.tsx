@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDict } from "@/lib/region";
-import { SITE, waLink } from "@/lib/site";
+import { waLink } from "@/lib/site";
+import { getSite } from "@/lib/site-server";
 import { BeanMark } from "../Logo";
 import { WhatsAppIcon } from "./Icons";
 
@@ -8,7 +9,7 @@ const PAY_ID = ["BCA", "Mandiri", "BNI", "BRI", "QRIS", "GoPay", "OVO"];
 const PAY_INTL = ["PayPal", "Visa", "Mastercard", "Wise"];
 
 export async function ContactBand() {
-  const { t } = await getDict();
+  const [{ t }, site] = await Promise.all([getDict(), getSite()]);
   return (
     <section className="border-t border-linen bg-sand">
       <div className="container-x flex flex-col items-center justify-between gap-6 py-14 text-center md:flex-row md:text-left">
@@ -17,7 +18,7 @@ export async function ContactBand() {
           <h2 className="font-display text-4xl text-bark">{t.helpTitle}</h2>
           <p className="mt-2 text-muted">{t.helpText}</p>
         </div>
-        <a href={waLink()} target="_blank" rel="noreferrer" className="btn-primary">
+        <a href={waLink(site.whatsapp)} target="_blank" rel="noreferrer" className="btn-primary">
           <WhatsAppIcon /> {t.whatsappUs}
         </a>
       </div>
@@ -26,7 +27,7 @@ export async function ContactBand() {
 }
 
 export async function Footer() {
-  const { region, t } = await getDict();
+  const [{ region, t }, site] = await Promise.all([getDict(), getSite()]);
   return (
     <footer className="bg-ink text-linen">
       <div className="container-x grid gap-10 py-14 md:grid-cols-4">
@@ -52,9 +53,9 @@ export async function Footer() {
         <div>
           <h3 className="mb-4 text-xs uppercase tracking-[0.25em] text-clay">{t.contact}</h3>
           <ul className="space-y-2 text-sm">
-            <li><a href={`mailto:${SITE.email}`} className="hover:text-cream">{SITE.email}</a></li>
-            <li><a href={waLink()} target="_blank" rel="noreferrer" className="hover:text-cream">WhatsApp</a></li>
-            <li><a href={SITE.instagram} target="_blank" rel="noreferrer" className="hover:text-cream">Instagram</a></li>
+            <li><a href={`mailto:${site.email}`} className="hover:text-cream">{site.email}</a></li>
+            <li><a href={waLink(site.whatsapp)} target="_blank" rel="noreferrer" className="hover:text-cream">WhatsApp</a></li>
+            <li><a href={site.instagram} target="_blank" rel="noreferrer" className="hover:text-cream">Instagram</a></li>
           </ul>
         </div>
       </div>

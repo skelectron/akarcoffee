@@ -2,14 +2,14 @@ import Link from "next/link";
 import { BeanMark } from "@/components/Logo";
 import { ContactBand } from "@/components/store/Footer";
 import { ProductArt } from "@/components/store/ProductCard";
-import { BRANDS, productsOf } from "@/lib/catalog";
+import { listBrands, listProducts } from "@/lib/catalog";
 import { tx } from "@/lib/i18n";
 import { getDict } from "@/lib/region";
 
 export const metadata = { title: "Roasters" };
 
 export default async function BrandsPage() {
-  const { region, t } = await getDict();
+  const [{ region, t }, brands, products] = await Promise.all([getDict(), listBrands(), listProducts()]);
   return (
     <>
       <section className="container-x pb-10 pt-14">
@@ -18,8 +18,8 @@ export default async function BrandsPage() {
         <p className="mt-4 max-w-xl text-lg text-muted">{t.brandsPageText}</p>
       </section>
       <section className="container-x space-y-6 pb-20">
-        {BRANDS.map((b) => {
-          const items = productsOf(b.slug);
+        {brands.map((b) => {
+          const items = products.filter((p) => p.brand.id === b.id);
           return (
             <Link
               key={b.slug}
@@ -34,7 +34,7 @@ export default async function BrandsPage() {
                 )}
                 <h2 className={`mt-5 font-display text-4xl ${b.own ? "" : "text-bark group-hover:text-ochre"}`}>{b.name}</h2>
                 <p className={`text-xs uppercase tracking-wider ${b.own ? "text-clay" : "text-muted"}`}>
-                  {b.city} · {t.since} {b.since}
+                  {b.city}{b.since ? ` · ${t.since} ${b.since}` : ""}
                 </p>
                 <p className={`mt-4 max-w-md leading-relaxed ${b.own ? "text-linen/85" : "text-muted"}`}>{tx(b.story, region)}</p>
                 <p className="mt-5 text-sm text-ochre">{t.coffees(items.length)} →</p>

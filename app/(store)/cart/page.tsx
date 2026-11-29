@@ -7,7 +7,7 @@ import { grams, money } from "@/lib/format";
 
 export default function CartPage() {
   const { items, subtotal, ready, setQty, remove } = useCart();
-  const { region, t } = useRegion();
+  const { region, t, shippingNote } = useRegion();
 
   if (ready && items.length === 0) {
     return (
@@ -50,7 +50,7 @@ export default function CartPage() {
             <span className="text-muted">{t.subtotal}</span>
             <span className="font-medium">{money(subtotal, region)}</span>
           </div>
-          <p className="text-xs text-muted">{t.shippingNote}</p>
+          <p className="text-xs text-muted">{shippingNote}</p>
           <Link href="/checkout" className="btn-primary w-full">{t.checkout}</Link>
           <Link href="/shop" className="btn-ghost w-full">{t.keepShopping}</Link>
         </aside>

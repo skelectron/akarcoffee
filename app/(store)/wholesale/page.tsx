@@ -1,11 +1,12 @@
 import { BeanIcon, FlameIcon, GlobeIcon, WhatsAppIcon } from "@/components/store/Icons";
 import { getDict } from "@/lib/region";
-import { SITE, waLink } from "@/lib/site";
+import { waLink } from "@/lib/site";
+import { getSite } from "@/lib/site-server";
 
 export const metadata = { title: "Wholesale" };
 
 export default async function WholesalePage() {
-  const { t } = await getDict();
+  const [{ t }, site] = await Promise.all([getDict(), getSite()]);
   const cards = [
     { icon: <FlameIcon />, t: t.ws1t, d: t.ws1d },
     { icon: <BeanIcon />, t: t.ws2t, d: t.ws2d },
@@ -31,11 +32,11 @@ export default async function WholesalePage() {
         <div className="container-x flex flex-col items-center justify-between gap-6 py-14 text-center md:flex-row md:text-left">
           <h2 className="font-display text-4xl">{t.wsCta}</h2>
           <div className="flex flex-wrap justify-center gap-3">
-            <a href={waLink(t.wsTitle)} target="_blank" rel="noreferrer" className="btn bg-cream text-bark hover:bg-sand">
+            <a href={waLink(site.whatsapp, t.wsTitle)} target="_blank" rel="noreferrer" className="btn bg-cream text-bark hover:bg-sand">
               <WhatsAppIcon /> WhatsApp
             </a>
-            <a href={`mailto:${SITE.email}?subject=Wholesale`} className="btn border border-cream/60 text-cream hover:bg-cream hover:text-bark">
-              {SITE.email}
+            <a href={`mailto:${site.email}?subject=Wholesale`} className="btn border border-cream/60 text-cream hover:bg-cream hover:text-bark">
+              {site.email}
             </a>
           </div>
         </div>

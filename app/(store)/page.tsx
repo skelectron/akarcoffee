@@ -3,20 +3,25 @@ import { BeanMark } from "@/components/Logo";
 import { ContactBand } from "@/components/store/Footer";
 import { BeanIcon, FlameIcon, GlobeIcon } from "@/components/store/Icons";
 import { ProductArt, ProductCard } from "@/components/store/ProductCard";
-import { BRANDS, getProduct, listProducts, ORIGINS, productsOf } from "@/lib/catalog";
+import { listBrands, listProducts } from "@/lib/catalog";
 import { tx } from "@/lib/i18n";
 import { getDict } from "@/lib/region";
-import { SITE } from "@/lib/site";
+import { getSite } from "@/lib/site-server";
 
 export default async function HomePage() {
-  const { region, t } = await getDict();
-  const own = productsOf("akar-coffee");
-  const best = listProducts().filter((p) => p.badge === "best").slice(0, 4);
-  const fresh = listProducts({ sort: "new" }).slice(0, 4);
-  const hero1 = getProduct("akar-gayo-wine")!;
-  const hero2 = getProduct("akar-kintamani-honey")!;
-  const igHandle = SITE.instagram.match(/instagram\.com\/([A-Za-z0-9._]+)/)?.[1] ?? "akarcoffee";
-  const partners = BRANDS.filter((b) => !b.own);
+  const [{ region, t }, site, products, brands] = await Promise.all([getDict(), getSite(), listProducts(), listBrands()]);
+  const ORIGINS = [...new Set(products.map((p) => p.origin).filter(Boolean))];
+  const productsOf = (slug: string) => products.filter((p) => p.brand.slug === slug);
+  const own = products.filter((p) => p.brand.own);
+  const best = products.filter((p) => p.badge === "best").slice(0, 4);
+  const fresh = [...products].sort((a, b) => b.added.localeCompare(a.added)).slice(0, 4);
+  // hero: our two newest/best own roasts, falling back to anything for sale
+  const heroes = own.length ? own : products;
+  const hero1 = heroes.find((p) => p.badge === "best") ?? heroes[0];
+  const hero2 = heroes.find((p) => p !== hero1 && p.badge === "new") ?? heroes.find((p) => p !== hero1) ?? hero1;
+  const igHandle = site.instagram.match(/instagram\.com\/([A-Za-z0-9._]+)/)?.[1] ?? "akarcoffee";
+  const partners = brands.filter((b) => !b.own);
+  const ownBrand = brands.find((b) => b.own);
 
   return (
     <>
@@ -36,7 +41,7 @@ export default async function HomePage() {
               <Link href="/brands" className="btn-outline">{t.meetRoasters}</Link>
             </div>
           </div>
-          <div className="relative order-1 md:order-2">
+          {hero1 && <div className="relative order-1 md:order-2">
             <div className="relative ml-auto grid aspect-[4/5] w-full max-w-md place-items-center overflow-hidden rounded-[2rem] bg-gradient-to-br from-sand via-linen/80 to-clay/60">
               <BeanMark className="absolute -right-10 -top-6 h-72 w-64 text-cream/40" />
               <Link href={`/shop/${hero1.slug}`} className="relative w-[62%] transition hover:-rotate-2">
@@ -49,7 +54,7 @@ export default async function HomePage() {
             >
               <ProductArt p={hero2} className="h-[82%]" />
             </Link>
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -73,7 +78,7 @@ export default async function HomePage() {
       </section>
 
       {/* Best sellers */}
-      <section className="container-x py-20">
+      {best.length > 0 && <section className="container-x py-20">
         <div className="mb-10 flex items-end justify-between gap-4">
           <div>
             <p className="eyebrow mb-2">{t.bestEyebrow}</p>
@@ -86,10 +91,10 @@ export default async function HomePage() {
             <ProductCard key={p.slug} p={p} region={region} />
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* Own brand */}
-      <section className="bg-bark text-cream">
+      {ownBrand && <section className="bg-bark text-cream">
         <div className="container-x grid items-center gap-12 py-20 md:grid-cols-[1fr_1.2fr]">
           <div>
             <p className="mb-4 text-xs uppercase tracking-[0.25em] text-clay">{t.ownEyebrow}</p>
@@ -98,7 +103,7 @@ export default async function HomePage() {
               <h2 className="font-logo text-4xl tracking-wide md:text-5xl">{t.ownTitle}</h2>
             </div>
             <p className="mt-6 max-w-md font-display text-2xl leading-snug text-linen md:text-3xl">{t.ownText}</p>
-            <Link href="/brands/akar-coffee" className="btn mt-8 border border-cream/60 text-cream hover:bg-cream hover:text-bark">
+            <Link href={`/brands/${ownBrand.slug}`} className="btn mt-8 border border-cream/60 text-cream hover:bg-cream hover:text-bark">
               {t.ownCta}
             </Link>
           </div>
@@ -114,7 +119,7 @@ export default async function HomePage() {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Roasters */}
       <section className="container-x py-20">
@@ -176,7 +181,7 @@ export default async function HomePage() {
             <h2 className="font-display text-4xl text-bark md:text-5xl">@{igHandle}</h2>
             <p className="mt-2 text-muted">{t.igText}</p>
           </div>
-          <a href={SITE.instagram} target="_blank" rel="noopener noreferrer" className="btn-outline">{t.follow}</a>
+          <a href={site.instagram} target="_blank" rel="noopener noreferrer" className="btn-outline">{t.follow}</a>
         </div>
       </section>
 

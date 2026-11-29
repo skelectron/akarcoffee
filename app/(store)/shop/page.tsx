@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ContactBand } from "@/components/store/Footer";
 import { SearchIcon } from "@/components/store/Icons";
 import { ProductCard } from "@/components/store/ProductCard";
-import { BRANDS, getBrand, listProducts, ORIGINS, PROCESSES, ROASTS } from "@/lib/catalog";
+import { facets, listBrands, listProducts, ROASTS } from "@/lib/catalog";
 import { getDict } from "@/lib/region";
 
 export const metadata = { title: "Shop" };
@@ -12,7 +12,7 @@ type SP = Record<string, string | undefined>;
 export default async function ShopPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const { region, t } = await getDict();
-  const products = listProducts(sp);
+  const [products, brands, { origins, processes }] = await Promise.all([listProducts(sp), listBrands(), facets()]);
   const keys = ["brand", "origin", "roast", "process", "q", "sort"] as const;
   const qs = (patch: SP) => {
     const p = new URLSearchParams();
@@ -22,7 +22,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     return s ? `/shop?${s}` : "/shop";
   };
   const filtered = keys.some((k) => k !== "sort" && sp[k]);
-  const title = sp.brand ? getBrand(sp.brand)?.name : sp.origin ?? (sp.roast ? t[sp.roast as (typeof ROASTS)[number]] : undefined);
+  const title = sp.brand ? brands.find((b) => b.slug === sp.brand)?.name : sp.origin ?? (sp.roast ? t[sp.roast as (typeof ROASTS)[number]] : undefined);
 
   const SORTS = [
     { v: "", l: t.sortFeatured },
@@ -32,10 +32,10 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     { v: "price_desc", l: t.sortPriceDesc },
   ];
   const groups: { key: keyof SP; label: string; options: { v: string; l: string }[] }[] = [
-    { key: "brand", label: t.brand, options: BRANDS.map((b) => ({ v: b.slug, l: b.name })) },
-    { key: "origin", label: t.origin, options: ORIGINS.map((o) => ({ v: o, l: o })) },
+    { key: "brand", label: t.brand, options: brands.map((b) => ({ v: b.slug, l: b.name })) },
+    { key: "origin", label: t.origin, options: origins.map((o) => ({ v: o, l: o })) },
     { key: "roast", label: t.roast, options: ROASTS.map((r) => ({ v: r, l: t[r] })) },
-    { key: "process", label: t.process, options: PROCESSES.map((p) => ({ v: p, l: p })) },
+    { key: "process", label: t.process, options: processes.map((p) => ({ v: p, l: p })) },
   ];
 
   return (

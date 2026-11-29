@@ -2,29 +2,29 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContactBand } from "@/components/store/Footer";
 import { ProductBuy } from "@/components/store/ProductBuy";
-import { ProductArt, ProductCard, RoastMeter } from "@/components/store/ProductCard";
-import { brandOf, getProduct, listProducts } from "@/lib/catalog";
+import { artOrigin, ProductArt, ProductCard, RoastMeter } from "@/components/store/ProductCard";
+import { getProduct, listProducts } from "@/lib/catalog";
 import { tx } from "@/lib/i18n";
+import { rupiah } from "@/lib/format";
 import { getDict } from "@/lib/region";
+import { getSite } from "@/lib/site-server";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getProduct((await params).slug);
+  const p = await getProduct((await params).slug);
   if (!p) return {};
-  const b = brandOf(p);
+  const b = p.brand;
   return { title: b.own ? p.name : `${p.name} — ${b.name}`, description: p.description.en.slice(0, 160) };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getProduct((await params).slug);
+  const p = await getProduct((await params).slug);
   if (!p) notFound();
   const { region, t } = await getDict();
-  const b = brandOf(p);
+  const b = p.brand;
+  const site = await getSite();
   const notes = region === "id" ? p.notes.id : p.notes.en;
-  const related = [
-    ...listProducts({ brand: p.brand }),
-    ...listProducts({ origin: p.origin }),
-    ...listProducts({ roast: p.roast }),
-  ]
+  const all = await listProducts();
+  const related = [...all.filter((x) => x.brand.id === b.id), ...all.filter((x) => x.origin === p.origin), ...all.filter((x) => x.roast === p.roast)]
     .filter((x, i, arr) => x.slug !== p.slug && arr.findIndex((y) => y.slug === x.slug) === i)
     .slice(0, 4);
 
@@ -69,7 +69,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
           <div className="mt-8">
             <ProductBuy
-              product={{ slug: p.slug, name: p.name, brand: b.name, brandColor: b.color, own: !!b.own, roast: p.roast, origin: p.origin, sizes: p.sizes }}
+              product={{ slug: p.slug, name: p.name, brand: b.name, brandColor: b.color, own: b.own, roast: p.roast, origin: artOrigin(p), sizes: p.sizes.map((s) => ({ id: s.id, grams: s.grams, price: s.price, stock: s.stock })) }}
             />
           </div>
 
@@ -90,7 +90,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
             <div className="rounded-2xl bg-sand p-5 text-sm text-muted">
               <p>{t.roastedNote}</p>
-              <p className="mt-1">{t.shippingNote}</p>
+              <p className="mt-1">{t.shippingNote(region === "id" && site.freeShippingIdr ? rupiah(site.freeShippingIdr) : "")}</p>
             </div>
           </div>
         </div>

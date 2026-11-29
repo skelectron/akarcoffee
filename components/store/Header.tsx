@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { waLink } from "@/lib/site";
 import { Logo } from "../Logo";
 import { useCart } from "./cart";
 import { BagIcon, CloseIcon, MenuIcon, WhatsAppIcon } from "./Icons";
@@ -12,7 +11,7 @@ export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { count, setDrawerOpen, ready } = useCart();
-  const { t } = useRegion();
+  const { t, wa, announcement } = useRegion();
   const NAV = [
     { href: "/", label: t.home },
     { href: "/shop", label: t.shop },
@@ -28,10 +27,10 @@ export function Header() {
     <>
       <div className="bg-bark text-cream">
         <div className="container-x flex h-9 items-center justify-between gap-4 text-xs tracking-wide">
-          <span className="hidden min-w-0 truncate sm:block">{t.announcement}</span>
+          <span className="hidden min-w-0 truncate sm:block">{announcement}</span>
           <span className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-end">
             <RegionSwitch className="hover:text-linen" />
-            <a href={waLink()} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-linen">
+            <a href={wa()} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-linen">
               <WhatsAppIcon className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t.whatsappUs}</span>
             </a>
           </span>
