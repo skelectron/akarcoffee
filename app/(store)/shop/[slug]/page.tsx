@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ContactBand } from "@/components/store/Footer";
+import { ProductBuy } from "@/components/store/ProductBuy";
+import { ProductArt, ProductCard, RoastMeter } from "@/components/store/ProductCard";
+import { brandOf, getProduct, listProducts } from "@/lib/catalog";
+import { tx } from "@/lib/i18n";
+import { getDict } from "@/lib/region";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const p = getProduct((await params).slug);
+  return p ? { title: `${p.name} — ${brandOf(p).name}`, description: p.description.en.slice(0, 160) } : {};
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const p = getProduct((await params).slug);
+  if (!p) notFound();
+  const { region, t } = await getDict();
+  const b = brandOf(p);
+  const notes = region === "id" ? p.notes.id : p.notes.en;
+  const related = [
+    ...listProducts({ brand: p.brand }),
+    ...listProducts({ origin: p.origin }),
+    ...listProducts({ roast: p.roast }),
+  ]
+    .filter((x, i, arr) => x.slug !== p.slug && arr.findIndex((y) => y.slug === x.slug) === i)
+    .slice(0, 4);
+
+  const details: [string, string][] = [
+    [t.origin, p.origin === "Blend" ? t.blend : p.origin],
+    [t.region, p.region],
+    [t.altitude, p.altitude],
+    [t.process, p.process],
+    [t.varietal, p.varietal],
+    [t.type, p.kind === "single" ? t.singleOrigin : t.blend],
+  ];
+
+  return (
+    <>
+      <div className="container-x pt-8 text-sm text-muted">
+        <Link href="/shop" className="hover:text-bark">{t.shop}</Link>
+        <span className="mx-2">/</span>
+        <Link href={`/brands/${b.slug}`} className="hover:text-bark">{b.name}</Link>
+        <span className="mx-2">/</span>
+        <span className="text-bark">{p.name}</span>
+      </div>
+
+      <section className="container-x grid gap-10 py-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+        <div className="min-w-0">
+          <div className="grid aspect-[4/5] place-items-center overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-sand via-linen/70 to-clay/50">
+            <ProductArt p={p} className="h-[78%] drop-shadow-xl" />
+          </div>
+        </div>
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <Link href={`/brands/${b.slug}`} className="eyebrow hover:text-ochre-dark">
+            {t.roastedBy} {b.name}
+          </Link>
+          <h1 className="mt-3 font-display text-5xl leading-tight text-bark">{p.name}</h1>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {notes.map((n) => (
+              <span key={n} className="rounded-full border border-linen bg-white/50 px-3 py-1 text-sm text-bark">{n}</span>
+            ))}
+          </div>
+          <div className="mt-6 max-w-xs">
+            <p className="label">{t.roast}</p>
+            <RoastMeter roast={p.roast} region={region} />
+          </div>
+          <div className="mt-8">
+            <ProductBuy
+              product={{ slug: p.slug, name: p.name, brand: b.name, brandColor: b.color, own: !!b.own, roast: p.roast, origin: p.origin, sizes: p.sizes }}
+            />
+          </div>
+
+          <div className="mt-10 space-y-6 border-t border-linen pt-8">
+            <div className="prose-akar text-[15px] text-ink/85">
+              <p>{tx(p.description, region)}</p>
+            </div>
+            <div>
+              <h2 className="label">{t.details}</h2>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-[15px]">
+                {details.map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs text-muted">{k}</dt>
+                    <dd className="text-bark">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="rounded-2xl bg-sand p-5 text-sm text-muted">
+              <p>{t.roastedNote}</p>
+              <p className="mt-1">{t.shippingNote}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section className="container-x border-t border-linen py-16">
+          <h2 className="mb-8 font-display text-4xl text-bark">{t.youMayLike}</h2>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 lg:grid-cols-4">
+            {related.map((r) => (
+              <ProductCard key={r.slug} p={r} region={region} />
+            ))}
+          </div>
+        </section>
+      )}
+      <ContactBand />
+    </>
+  );
+}

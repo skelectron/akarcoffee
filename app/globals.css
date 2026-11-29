@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  /* Same token names as Rumah Sangkala, retuned to coffee: roast brown + copper on warm cream */
+  --color-cream: #f6f1e9;
+  --color-sand: #ede4d6;
+  --color-linen: #dccdb8;
+  --color-clay: #b9a58c;
+  --color-ochre: #b5762a;
+  --color-ochre-dark: #8f5a1c;
+  --color-bark: #3b2418;
+  --color-ink: #22150e;
+  --color-muted: #6e5f52;
+
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-logo: var(--font-rammetto), "Rammetto One", system-ui, sans-serif;
+  --font-sans: var(--font-dmsans), "DM Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  ::selection {
+    background: var(--color-linen);
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium tracking-wide transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10;
+  }
+  .btn-primary {
+    @apply btn bg-bark text-cream hover:bg-ink;
+  }
+  .btn-outline {
+    @apply btn border border-bark text-bark hover:bg-bark hover:text-cream;
+  }
+  .btn-ghost {
+    @apply btn text-bark hover:bg-sand;
+  }
+  .eyebrow {
+    @apply text-xs font-medium uppercase tracking-[0.25em] text-ochre;
+  }
+  .field {
+    @apply w-full rounded-xl border border-linen bg-white/70 px-4 py-3 text-sm outline-none transition placeholder:text-clay focus:border-bark focus:bg-white;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted;
+  }
+  .prose-akar p {
+    @apply mb-4 leading-relaxed;
+  }
+  .chip {
+    @apply rounded-full bg-sand px-4 py-2 text-sm text-bark transition hover:bg-linen;
+  }
+  .chip-on {
+    @apply rounded-full bg-bark px-4 py-2 text-sm text-cream;
+  }
+}
