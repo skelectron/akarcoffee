@@ -1,7 +1,8 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool, types } from "pg";
-import { seed } from "./seed";
+import { env } from "./env";
+import { resetAdmin, seed } from "./seed";
 
 // COUNT/SUM return int8/numeric as strings by default — amounts here fit in JS numbers.
 types.setTypeParser(20, (v) => Number(v));
@@ -176,6 +177,7 @@ async function init() {
     await client.query(MIGRATIONS);
     const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM users");
     if (rows[0].n === 0) await ctx.run({ client, skipReady: true }, () => seed());
+    else if (env("ADMIN_RESET") === "1") await ctx.run({ client, skipReady: true }, () => resetAdmin());
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});

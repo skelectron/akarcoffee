@@ -3,12 +3,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { get } from "./db";
+import { env } from "./env";
 
 const COOKIE = "akar_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function secret() {
-  const s = process.env.SESSION_SECRET;
+  const s = env("SESSION_SECRET");
   if (!s && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is not set");
   return s || "dev-only-secret-change-me";
 }

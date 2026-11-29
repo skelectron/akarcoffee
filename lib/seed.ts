@@ -1,6 +1,7 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
-import { run, setSetting } from "./db";
+import { createHash, randomBytes } from "node:crypto";
+import { get, run, setSetting } from "./db";
+import { env } from "./env";
 import { hashPassword } from "./password";
 import { BRANDS, PRODUCTS } from "./seed-data";
 
@@ -13,11 +14,30 @@ const SUPPLY: Record<string, { mode: string; commission: number }> = {
   "pagi-kopi": { mode: "purchase", commission: 0 },
 };
 
+/**
+ * Recovery: with ADMIN_RESET=1, the next cold start (re)creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD
+ * and removes accounts whose email has stray characters. Runs once per email/password value.
+ */
+export async function resetAdmin() {
+  const email = env("ADMIN_EMAIL").toLowerCase();
+  const password = env("ADMIN_PASSWORD");
+  if (!email || password.length < 8) return console.warn("[akar] ADMIN_RESET needs ADMIN_EMAIL and an ADMIN_PASSWORD of 8+ characters");
+  // one-shot per email/password value, so a forgotten ADMIN_RESET can't undo later password changes
+  const key = createHash("sha256").update(`${email}\n${password}`).digest("hex");
+  if ((await get<{ value: string }>("SELECT value FROM settings WHERE key = 'admin_reset_key'"))?.value === key) return;
+  await setSetting("admin_reset_key", key);
+  await run("DELETE FROM users WHERE email !~ '^[a-z0-9._%+-]+@[a-z0-9.-]+$'");
+  const existing = await get<{ id: number }>("SELECT id FROM users WHERE email = ?", email);
+  if (existing) await run("UPDATE users SET password_hash = ?, role = 'admin' WHERE id = ?", hashPassword(password), existing.id);
+  else await run("INSERT INTO users(name, email, password_hash, role) VALUES('Admin', ?, ?, 'admin')", email, hashPassword(password));
+  console.warn(`[akar] ADMIN_RESET: admin ${email} reset — remove ADMIN_RESET from the environment now`);
+}
+
 /** Runs once, inside the init transaction, when the database has no users yet. */
 export async function seed() {
-  const email = (process.env.ADMIN_EMAIL || "admin@akarcoffee.com").toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || randomBytes(9).toString("base64url");
-  if (!process.env.ADMIN_PASSWORD) console.warn(`[akar] ADMIN_PASSWORD not set — first admin ${email} / ${password}`);
+  const email = (env("ADMIN_EMAIL") || "admin@akarcoffee.com").toLowerCase();
+  const password = env("ADMIN_PASSWORD") || randomBytes(9).toString("base64url");
+  if (!env("ADMIN_PASSWORD")) console.warn(`[akar] ADMIN_PASSWORD not set — first admin ${email} / ${password}`);
   await run("INSERT INTO users(name, email, password_hash, role) VALUES(?, ?, ?, 'admin')", "Admin", email, hashPassword(password));
 
   const defaults: Record<string, string> = {
