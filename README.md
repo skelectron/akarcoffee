@@ -43,6 +43,15 @@ cp .env.example .env.local   # WhatsApp number, email, Instagram
 npm run dev                  # http://localhost:3000
 ```
 
+## Deploy
+
+Live at **https://akarcoffee.binjesoft.online** (Vercel project `akarcoffee`, team binjesoft; DNS for binjesoft.online is on Vercel).
+Deploys are **manual** — pushing to GitHub does not update the site:
+
+```bash
+npx vercel --prod
+```
+
 ## Next steps
 - Real brands, products and photos
 - Database + admin (orders, stock per roaster, consignment payouts). The Rumah Sangkala back office can be ported.

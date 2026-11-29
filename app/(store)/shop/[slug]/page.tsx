@@ -9,7 +9,9 @@ import { getDict } from "@/lib/region";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const p = getProduct((await params).slug);
-  return p ? { title: `${p.name} — ${brandOf(p).name}`, description: p.description.en.slice(0, 160) } : {};
+  if (!p) return {};
+  const b = brandOf(p);
+  return { title: b.own ? p.name : `${p.name} — ${b.name}`, description: p.description.en.slice(0, 160) };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
