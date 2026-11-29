@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader, Pill, Stat } from "@/components/admin/ui";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { SUPPLY_LABEL, listBrands, listProducts } from "@/lib/catalog";
-import { all } from "@/lib/db";
+import { all, get } from "@/lib/db";
 import { grams, rupiah } from "@/lib/format";
 import { MOVE_LABEL } from "@/lib/stock";
 
@@ -23,9 +23,30 @@ export default async function Dashboard() {
      ORDER BY m.id DESC LIMIT 8`,
   );
 
+  const o = (await get<{ pending: number; unpaid: number; to_ship: number; no_shipping: number; idr30: number; usd30: number; n30: number }>(
+    `SELECT COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+            COUNT(*) FILTER (WHERE status IN ('pending','confirmed','shipped') AND payment_status = 'unpaid')::int AS unpaid,
+            COUNT(*) FILTER (WHERE status = 'confirmed')::int AS to_ship,
+            COUNT(*) FILTER (WHERE status IN ('pending','confirmed') AND shipping_set = 0)::int AS no_shipping,
+            COALESCE(SUM(total) FILTER (WHERE currency = 'IDR' AND payment_status = 'paid' AND paid_at >= to_char(now() - interval '30 days', 'YYYY-MM-DD')), 0) AS idr30,
+            COALESCE(SUM(total) FILTER (WHERE currency = 'USD' AND payment_status = 'paid' AND paid_at >= to_char(now() - interval '30 days', 'YYYY-MM-DD')), 0) AS usd30,
+            COUNT(*) FILTER (WHERE status <> 'cancelled' AND created_at >= to_char(now() - interval '30 days', 'YYYY-MM-DD'))::int AS n30
+     FROM orders`,
+  ))!;
+
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Ringkasan katalog dan stok Akar Coffee" actions={<Link href="/admin/products/new" className="a-btn-primary">+ Produk baru</Link>} />
+      <PageHeader title="Dashboard" subtitle="Ringkasan pesanan, katalog dan stok Akar Coffee" actions={<><Link href="/admin/orders/new" className="a-btn-secondary">+ Pesanan manual</Link><Link href="/admin/products/new" className="a-btn-primary">+ Produk baru</Link></>} />
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/admin/orders?s=pending"><Stat label="Pesanan baru" value={String(o.pending)} hint={o.no_shipping ? `${o.no_shipping} belum diisi ongkir` : "Ongkir lengkap"} tone={o.no_shipping ? "warn" : undefined} /></Link>
+        <Link href="/admin/orders?s=confirmed"><Stat label="Siap dikirim" value={String(o.to_ship)} hint="Lunas, belum dikirim" tone={o.to_ship ? "warn" : "good"} /></Link>
+        <Link href="/admin/orders?s=open"><Stat label="Belum bayar" value={String(o.unpaid)} /></Link>
+        {admin ? (
+          <Stat label="Penjualan lunas 30 hari" value={rupiah(o.idr30)} hint={`+ $${Number(o.usd30).toFixed(2)} worldwide · ${o.n30} pesanan`} />
+        ) : (
+          <Stat label="Pesanan 30 hari" value={String(o.n30)} />
+        )}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Produk aktif" value={String(active.length)} hint={`${products.length - active.length} nonaktif`} />
         <Stat label="Roaster" value={String(brands.filter((b) => b.active).length)} hint={`${brands.filter((b) => b.supplyMode === "consignment").length} konsinyasi · ${brands.filter((b) => b.supplyMode === "purchase").length} beli putus`} />

@@ -1,54 +1,27 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { placeOrder } from "../actions";
 import { ItemThumb } from "@/components/store/CartDrawer";
 import { useCart } from "@/components/store/cart";
 import { WhatsAppIcon } from "@/components/store/Icons";
 import { useRegion } from "@/components/store/region";
-import { formatAmount, grams, money } from "@/lib/format";
-
-function orderNumber() {
-  const d = new Date();
-  const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  return `AK-${ymd}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-}
+import { grams, money } from "@/lib/format";
 
 /**
- * Checkout without a backend yet: the order is composed into a WhatsApp message to the shop.
- * Indonesia → bank transfer after shipping is confirmed. Worldwide → shipping quote + PayPal/card link.
+ * Checkout: the order is saved (prices + stock checked on the server), then the buyer lands on their
+ * order page with bank details / shipping status and a button to send the order on WhatsApp.
  */
 export default function CheckoutPage() {
   const { items, subtotal, ready, clear } = useCart();
-  const { region, t, site, wa } = useRegion();
-  const [sent, setSent] = useState<{ number: string; link: string } | null>(null);
+  const { region, t, site } = useRegion();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
   const id = region === "id";
   const freeShip = id && site.freeShippingIdr > 0 && subtotal.idr >= site.freeShippingIdr;
   const shippingText = id ? (freeShip ? t.shippingFree : t.shippingLater) : t.shippingIntl;
-
-  if (sent) {
-    return (
-      <section className="container-x max-w-2xl py-20 text-center">
-        <p className="eyebrow mb-3">{t.orderNumber} · {sent.number}</p>
-        <h1 className="font-display text-5xl text-bark">{t.orderSent}</h1>
-        <p className="mx-auto mt-4 max-w-md text-muted">{t.orderNext}</p>
-        {id && (
-          <div className="mx-auto mt-8 max-w-sm space-y-3 text-left">
-            {site.banks.map((b) => (
-              <div key={b.bank} className="rounded-2xl border border-linen bg-white/60 p-4">
-                <p className="text-xs uppercase tracking-wider text-muted">{b.bank}</p>
-                <p className="font-display text-2xl text-bark">{b.number}</p>
-                <p className="text-sm text-muted">a.n. {b.holder}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a href={sent.link} target="_blank" rel="noreferrer" className="btn-primary"><WhatsAppIcon /> {t.openWhatsapp}</a>
-          <Link href="/shop" className="btn-outline">{t.keepShopping}</Link>
-        </div>
-      </section>
-    );
-  }
 
   if (ready && items.length === 0) {
     return (
@@ -62,30 +35,17 @@ export default function CheckoutPage() {
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    const number = orderNumber();
-    const lines = items.map((i) => `• ${i.qty}× ${i.brand} — ${i.name} (${grams(i.grams)}, ${t[i.grind]}) = ${money({ idr: i.price.idr * i.qty, usd: i.price.usd * i.qty }, region)}`);
-    const msg = [
-      `${id ? "Halo Akar Coffee, saya mau pesan" : "Hi Akar Coffee, I'd like to order"} — ${number}`,
-      "",
-      ...lines,
-      "",
-      `${t.subtotal}: ${formatAmount(id ? subtotal.idr : subtotal.usd, region)}`,
-      `${t.shipping}: ${shippingText}`,
-      "",
-      `${t.fullName}: ${f.name}`,
-      `${t.phone}: ${f.phone}`,
-      f.email && `${t.email}: ${f.email}`,
-      `${t.address}: ${f.address}`,
-      [f.city, f.state, f.postal].filter(Boolean).join(", "),
-      !id && `${t.country}: ${f.country}`,
-      f.notes && `${t.notes}: ${f.notes}`,
-    ]
-      .filter((l) => l !== false && l !== undefined)
-      .join("\n");
-    const link = wa(msg);
-    window.open(link, "_blank", "noopener");
-    clear();
-    setSent({ number, link });
+    setError("");
+    start(async () => {
+      const r = await placeOrder({
+        items: items.map((i) => ({ variantId: i.variantId, qty: i.qty, grind: i.grind })),
+        customer: { name: f.name, phone: f.phone, email: f.email, address: f.address, city: f.city, state: f.state, postalCode: f.postal, country: f.country },
+        notes: f.notes,
+      });
+      if (!r.ok) return setError(r.error);
+      clear();
+      router.push(r.path + "&new=1");
+    });
   }
 
   return (
@@ -162,7 +122,8 @@ export default function CheckoutPage() {
             <div className="flex justify-between"><span className="text-muted">{t.shipping}</span><span>{shippingText}</span></div>
             <div className="flex justify-between border-t border-linen pt-2 text-base font-medium text-bark"><span>{t.total}</span><span>{money(subtotal, region)}{freeShip || !ready ? "" : " +"}</span></div>
           </div>
-          <button className="btn-primary w-full" disabled={!ready}><WhatsAppIcon /> {t.placeOrder}</button>
+          {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+          <button className="btn-primary w-full" disabled={!ready || pending}><WhatsAppIcon /> {pending ? "…" : t.placeOrder}</button>
         </aside>
       </form>
     </section>

@@ -8,6 +8,13 @@ type Item = { href: string; label: string; icon: string; adminOnly?: boolean };
 const GROUPS: { title?: string; items: Item[] }[] = [
   { items: [{ href: "/admin", label: "Dashboard", icon: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" }] },
   {
+    title: "Penjualan",
+    items: [
+      { href: "/admin/orders", label: "Pesanan", icon: "M6 6h15l-1.5 9h-12L6 6Zm0 0L5 3H2m6 18a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" },
+      { href: "/admin/orders/new", label: "Pesanan manual", icon: "M12 5v14M5 12h14" },
+    ],
+  },
+  {
     title: "Katalog",
     items: [
       { href: "/admin/products", label: "Produk", icon: "M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8" },
@@ -26,7 +33,8 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
   const admin = user.role === "admin";
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+  const isActive = (href: string) =>
+    href === "/admin" ? path === "/admin" : href === "/admin/orders" ? path === href || /^\/admin\/orders\/\d/.test(path) : path.startsWith(href);
 
   const nav = (
     <nav className="flex h-full flex-col">
@@ -58,7 +66,7 @@ export function Sidebar({ user }: { user: { name: string; email: string; role: s
               ))}
           </div>
         ))}
-        <p className="px-3 text-[11px] leading-relaxed text-stone-400">Segera: Pesanan, Konsinyasi, Keuangan, Etsy</p>
+        <p className="px-3 text-[11px] leading-relaxed text-stone-400">Segera: Konsinyasi, Keuangan, Etsy</p>
       </div>
       <div className="border-t border-stone-200 p-4">
         <p className="truncate text-sm font-medium text-stone-800">{user.name}</p>

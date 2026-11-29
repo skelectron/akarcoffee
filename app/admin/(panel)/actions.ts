@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { all, get, run, setSetting, tx } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { cancelOrder, completeOrder, createOrder, logEvent, markPaid, setShipping, shipOrder } from "@/lib/orders";
 import { moveStock, setStock } from "@/lib/stock";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -244,4 +245,76 @@ export async function changePasswordAction(form: FormData) {
     throw e;
   }
   back("/admin/settings?tab=akun", { ok: "Akun diperbarui" });
+}
+
+// ---------- orders ----------
+
+async function orderStep(form: FormData, fn: (id: number, user: string) => Promise<void>, ok: string) {
+  const user = await requireUser();
+  const id = int(form, "id");
+  try {
+    await fn(id, user.name);
+  } catch (e) {
+    back(`/admin/orders/${id}`, { err: (e as Error).message });
+  }
+  back(`/admin/orders/${id}`, { ok });
+}
+
+export async function setShippingAction(form: FormData) {
+  await orderStep(form, (id, u) => setShipping(id, num(form, "shipping"), u), "Ongkir disimpan");
+}
+export async function markPaidAction(form: FormData) {
+  await orderStep(form, (id, u) => markPaid(id, str(form, "method") || null, u), "Ditandai lunas");
+}
+export async function shipOrderAction(form: FormData) {
+  await orderStep(form, (id, u) => shipOrder(id, str(form, "courier"), str(form, "tracking"), u), "Ditandai dikirim");
+}
+export async function completeOrderAction(form: FormData) {
+  await orderStep(form, (id, u) => completeOrder(id, u), "Pesanan selesai");
+}
+export async function cancelOrderAction(form: FormData) {
+  await orderStep(form, (id, u) => cancelOrder(id, str(form, "reason"), u), "Pesanan dibatalkan, stok dikembalikan");
+}
+export async function orderNoteAction(form: FormData) {
+  await orderStep(form, (id, u) => logEvent(id, "note", str(form, "note") || null, u), "Catatan ditambahkan");
+}
+
+/** Manual order (Instagram / WhatsApp / offline buyers). */
+export async function createManualOrderAction(form: FormData) {
+  const user = await requireUser();
+  let items: { variantId: number; qty: number; grind: string }[] = [];
+  try {
+    items = JSON.parse(str(form, "items_json") || "[]");
+  } catch {
+    back("/admin/orders/new", { err: "Item tidak valid" });
+  }
+  if (!str(form, "name")) back("/admin/orders/new", { err: "Nama pembeli wajib diisi" });
+  const shippingRaw = str(form, "shipping");
+  let created: { id: number } | null = null;
+  try {
+    created = await createOrder({
+      channel: "manual",
+      region: str(form, "region") === "intl" ? "intl" : "id",
+      customer: {
+        name: str(form, "name"),
+        phone: str(form, "phone"),
+        email: str(form, "email"),
+        address: str(form, "address"),
+        city: str(form, "city"),
+        state: str(form, "state"),
+        postalCode: str(form, "postal"),
+        country: str(form, "country"),
+      },
+      items,
+      notes: str(form, "notes"),
+      shipping: shippingRaw === "" ? null : num(form, "shipping"),
+      discount: num(form, "discount"),
+      paid: !!form.get("paid"),
+      paymentMethod: str(form, "method") || undefined,
+      user: user.name,
+    });
+  } catch (e) {
+    back("/admin/orders/new", { err: (e as Error).message });
+  }
+  back(`/admin/orders/${created!.id}`, { ok: "Pesanan dibuat, stok dipotong" });
 }

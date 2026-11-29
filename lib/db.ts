@@ -101,6 +101,71 @@ CREATE TABLE IF NOT EXISTS stock_moves (
   created_at TEXT NOT NULL DEFAULT ${NOW}
 );
 CREATE INDEX IF NOT EXISTS stock_moves_variant ON stock_moves(variant_id);
+
+-- Orders. currency IDR (Indonesia) or USD (worldwide); amounts are in the order's currency.
+-- status: pending → confirmed → shipped → completed, or cancelled. Stock is reserved when the order is created.
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  channel TEXT NOT NULL DEFAULT 'website',
+  region TEXT NOT NULL DEFAULT 'id',
+  currency TEXT NOT NULL DEFAULT 'IDR',
+  customer_name TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  country TEXT,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  payment_status TEXT NOT NULL DEFAULT 'unpaid',
+  payment_method TEXT,
+  subtotal NUMERIC(14,2) NOT NULL DEFAULT 0,
+  shipping NUMERIC(14,2) NOT NULL DEFAULT 0,
+  shipping_set INTEGER NOT NULL DEFAULT 0,
+  discount NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total NUMERIC(14,2) NOT NULL DEFAULT 0,
+  courier TEXT,
+  tracking_number TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  paid_at TEXT,
+  shipped_at TEXT,
+  completed_at TEXT,
+  cancelled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
+
+-- One line per size+grind. Cost, supply model and commission are snapshots for consignment payouts.
+CREATE TABLE IF NOT EXISTS order_items (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  variant_id INTEGER REFERENCES variants(id) ON DELETE SET NULL,
+  product_id INTEGER,
+  brand_id INTEGER,
+  name TEXT NOT NULL,
+  brand_name TEXT NOT NULL,
+  sku TEXT,
+  grams INTEGER NOT NULL,
+  grind TEXT NOT NULL DEFAULT 'whole',
+  qty INTEGER NOT NULL,
+  price NUMERIC(14,2) NOT NULL,
+  cost_idr INTEGER NOT NULL DEFAULT 0,
+  supply_mode TEXT NOT NULL DEFAULT 'purchase',
+  commission_pct NUMERIC NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS order_items_order ON order_items(order_id);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  note TEXT,
+  user_name TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
 `;
 
 // Later schema changes go here, idempotent (ADD COLUMN IF NOT EXISTS …). Runs on every cold start.

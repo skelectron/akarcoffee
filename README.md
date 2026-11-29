@@ -23,7 +23,8 @@ Text lives in `lib/i18n.ts`. Bilingual product text is stored as `{ id, en }`.
 | `/shop` | Filters for roaster, origin, roast level and process, plus search and sort |
 | `/shop/[slug]` | Tasting notes, roast meter, origin details, weight (200 g / 500 g / 1 kg) and grind options |
 | `/brands`, `/brands/[slug]` | Roaster pages. `/brands/akar-coffee` is the own brand. |
-| `/cart`, `/checkout` | Cart is stored in localStorage. Checkout sends the order to the shop's WhatsApp. |
+| `/cart`, `/checkout` | Cart is stored in localStorage. Checkout saves the order (prices and stock checked on the server, stock reserved) |
+| `/order/[number]?k=…` | Buyer's order page with a signed link: status, totals, bank details or "shipping quote coming", tracking, and a button to send the order on WhatsApp |
 | `/wholesale` | Cafés, offices, roasters who want to be listed, importers |
 | `/about` | Story |
 
@@ -33,13 +34,17 @@ Log in at **/admin**. The first admin account is created from `ADMIN_EMAIL` / `A
 
 | Menu | What it does |
 |---|---|
-| Dashboard | Product and roaster counts, low stock, latest stock moves, stock value (owned vs consignment) |
+| Dashboard | New orders, ready to ship, unpaid, paid sales in the last 30 days (IDR + USD), low stock, stock value (owned vs consignment) |
+| Pesanan | Website and manual orders. New → Diproses (paid) → Dikirim → Selesai, or Dibatalkan. Set shipping (international quote or domestic), mark paid, ship with courier and tracking, cancel (stock returned), WhatsApp the buyer with their order link |
+| Pesanan manual | Orders from Instagram, WhatsApp or offline: pick sizes and grind, IDR or USD, shipping, discount, already paid |
 | Produk | Roaster, origin, process, roast, tasting notes and description in ID + EN, label, and sizes with IDR + USD price, cost and minimum stock |
 | Roaster | Roaster page text, label colour, and supply model: own roast, **beli putus** (bought outright) or **konsinyasi** (consignment, with a commission %) |
 | Stok & Riwayat | Receive goods, adjust stock, stock count, and the history of every move |
 | Pengaturan | WhatsApp number, email, Instagram, bank accounts, free-shipping limit, top-bar text, users |
 
 **Roles.** *Admin* sees everything. *Staff* can manage products and stock but never sees costs, commissions or settings.
+
+**Stock and orders.** Stock is reserved when an order is created (website or manual) and returned when it is cancelled. Each order line stores a snapshot of its cost, supply model and commission, for consignment payouts.
 
 **Consignment.** A size's *modal* (cost) is what we pay the roaster. When it is left empty on a consignment product, it is set to price minus the roaster's commission. A product can override its roaster's supply model.
 
@@ -68,7 +73,7 @@ npx vercel --prod
 
 ## Next steps
 - Real brands, products and photos
-- Orders saved in the database, confirm → ship flow, consignment payout report, accounting (ported from Rumah Sangkala)
+- Consignment payout report per roaster, accounting (ported from Rumah Sangkala)
 - Etsy: listings and order sync
 - Product photo upload (Vercel Blob)
 - Online payment: Midtrans for Indonesia, PayPal/Stripe for worldwide
