@@ -12,8 +12,9 @@ type SP = Record<string, string | undefined>;
 export default async function ShopPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const { region, t } = await getDict();
-  const [products, brands, { origins, processes }] = await Promise.all([listProducts(sp), listBrands(), facets()]);
-  const keys = ["brand", "origin", "roast", "process", "q", "sort"] as const;
+  const [products, brands, { origins, processes }] = await Promise.all([listProducts(sp), listBrands(), facets(sp.kind)]);
+  const keys = ["kind", "brand", "origin", "roast", "process", "q", "sort"] as const;
+  const green = sp.kind === "green";
   const qs = (patch: SP) => {
     const p = new URLSearchParams();
     const merged: SP = { ...Object.fromEntries(keys.map((k) => [k, sp[k]])), ...patch };
@@ -22,7 +23,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     return s ? `/shop?${s}` : "/shop";
   };
   const filtered = keys.some((k) => k !== "sort" && sp[k]);
-  const title = sp.brand ? brands.find((b) => b.slug === sp.brand)?.name : sp.origin ?? (sp.roast ? t[sp.roast as (typeof ROASTS)[number]] : undefined);
+  const title = sp.brand
+    ? brands.find((b) => b.slug === sp.brand)?.name
+    : (sp.origin ?? (sp.roast && !green ? t[sp.roast as (typeof ROASTS)[number]] : green ? t.greenBeans : undefined));
 
   const SORTS = [
     { v: "", l: t.sortFeatured },
@@ -31,10 +34,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     { v: "price_asc", l: t.sortPriceAsc },
     { v: "price_desc", l: t.sortPriceDesc },
   ];
-  const groups: { key: keyof SP; label: string; options: { v: string; l: string }[] }[] = [
+  const groups: { key: keyof SP; label: string; all?: string; options: { v: string; l: string }[] }[] = [
+    { key: "kind", label: t.type, all: t.roastedCoffee, options: [{ v: "green", l: t.greenBeans }] },
     { key: "brand", label: t.brand, options: brands.map((b) => ({ v: b.slug, l: b.name })) },
     { key: "origin", label: t.origin, options: origins.map((o) => ({ v: o, l: o })) },
-    { key: "roast", label: t.roast, options: ROASTS.map((r) => ({ v: r, l: t[r] })) },
+    ...(green ? [] : [{ key: "roast", label: t.roast, options: ROASTS.map((r) => ({ v: r, l: t[r] })) }]),
     { key: "process", label: t.process, options: processes.map((p) => ({ v: p, l: p })) },
   ];
 
@@ -50,14 +54,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           {groups.map((g) => (
             <div key={g.key} className="flex flex-wrap items-center gap-2">
               <span className="w-20 shrink-0 text-xs font-medium uppercase tracking-wider text-muted">{g.label}</span>
-              <Link href={qs({ [g.key]: undefined })} className={!sp[g.key] ? "chip-on" : "chip"}>{t.all}</Link>
+              <Link href={qs({ [g.key]: undefined })} className={!sp[g.key] ? "chip-on" : "chip"}>{g.all ?? t.all}</Link>
               {g.options.map((o) => (
                 <Link key={o.v} href={qs({ [g.key]: o.v })} className={sp[g.key] === o.v ? "chip-on" : "chip"}>{o.l}</Link>
               ))}
             </div>
           ))}
           <form className="flex flex-wrap items-center gap-3 pt-2" action="/shop">
-            {(["brand", "origin", "roast", "process"] as const).map((k) => sp[k] && <input key={k} type="hidden" name={k} value={sp[k]} />)}
+            {(["kind", "brand", "origin", "roast", "process"] as const).map((k) => sp[k] && <input key={k} type="hidden" name={k} value={sp[k]} />)}
             <label className="relative">
               <span className="sr-only">{t.search}</span>
               <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />

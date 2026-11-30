@@ -5,7 +5,7 @@ import { ProductBuy } from "@/components/store/ProductBuy";
 import { artOrigin, ProductArt, ProductCard, RoastMeter } from "@/components/store/ProductCard";
 import { getProduct, listProducts } from "@/lib/catalog";
 import { tx } from "@/lib/i18n";
-import { rupiah } from "@/lib/format";
+import { money, rupiah } from "@/lib/format";
 import { getDict } from "@/lib/region";
 import { getSite } from "@/lib/site-server";
 
@@ -23,8 +23,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const b = p.brand;
   const site = await getSite();
   const notes = region === "id" ? p.notes.id : p.notes.en;
-  const all = await listProducts();
-  const related = [...all.filter((x) => x.brand.id === b.id), ...all.filter((x) => x.origin === p.origin), ...all.filter((x) => x.roast === p.roast)]
+  const g = p.green;
+  const all = await listProducts({ kind: g ? "green" : undefined });
+  const related = [
+    ...all.filter((x) => x.origin === p.origin),
+    ...(g ? all : [...all.filter((x) => x.brand.id === b.id), ...all.filter((x) => x.roast === p.roast)]),
+  ]
     .filter((x, i, arr) => x.slug !== p.slug && arr.findIndex((y) => y.slug === x.slug) === i)
     .slice(0, 4);
 
@@ -34,8 +38,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     [t.altitude, p.altitude],
     [t.process, p.process],
     [t.varietal, p.varietal],
-    [t.type, p.kind === "single" ? t.singleOrigin : t.blend],
-  ];
+    [t.type, g ? t.greenBeans : p.kind === "single" ? t.singleOrigin : t.blend],
+    ...(g
+      ? ([
+          [t.grade, [g.grade, g.screen && `screen ${g.screen}`].filter(Boolean).join(" · ")],
+          [t.moisture, g.moisture != null ? `${g.moisture}%` : ""],
+          [t.cupScore, g.cup != null ? String(g.cup) : ""],
+          [t.crop, g.crop],
+          [t.sackPrice, g.bulkPrice ? `${money(g.bulkPrice, region)} · ${t.moq} ${g.moqKg ?? g.sackKg ?? 60} kg` : ""],
+        ] as [string, string][])
+      : []),
+  ].filter(([, v]) => v) as [string, string][];
 
   return (
     <>
@@ -55,7 +68,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
         <div className="lg:sticky lg:top-28 lg:self-start">
           <Link href={`/brands/${b.slug}`} className="eyebrow hover:text-ochre-dark">
-            {t.roastedBy} {b.name}
+            {g ? t.suppliedBy : t.roastedBy} {b.name}
           </Link>
           <h1 className="mt-3 font-display text-5xl leading-tight text-bark">{p.name}</h1>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -63,14 +76,23 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <span key={n} className="rounded-full border border-linen bg-white/50 px-3 py-1 text-sm text-bark">{n}</span>
             ))}
           </div>
-          <div className="mt-6 max-w-xs">
-            <p className="label">{t.roast}</p>
-            <RoastMeter roast={p.roast} region={region} />
-          </div>
+          {g ? (
+            <p className="mt-6 max-w-md text-sm text-muted">{t.greenNote}</p>
+          ) : (
+            <div className="mt-6 max-w-xs">
+              <p className="label">{t.roast}</p>
+              <RoastMeter roast={p.roast} region={region} />
+            </div>
+          )}
           <div className="mt-8">
             <ProductBuy
-              product={{ slug: p.slug, name: p.name, brand: b.name, brandColor: b.color, own: b.own, roast: p.roast, origin: artOrigin(p), sizes: p.sizes.map((s) => ({ id: s.id, grams: s.grams, price: s.price, stock: s.stock })) }}
+              product={{ slug: p.slug, name: p.name, brand: b.name, brandColor: b.color, own: b.own, roast: p.roast, origin: artOrigin(p), green: !!g, sizes: p.sizes.map((s) => ({ id: s.id, grams: s.grams, price: s.price, stock: s.stock })) }}
             />
+            {g && (
+              <Link href="/wholesale#green" className="mt-4 inline-block text-sm text-bark underline underline-offset-4 hover:text-ochre">
+                {t.needSacks}
+              </Link>
+            )}
           </div>
 
           <div className="mt-10 space-y-6 border-t border-linen pt-8">
@@ -89,7 +111,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </dl>
             </div>
             <div className="rounded-2xl bg-sand p-5 text-sm text-muted">
-              <p>{t.roastedNote}</p>
+              {!g && <p>{t.roastedNote}</p>}
               <p className="mt-1">{t.shippingNote(region === "id" && site.freeShippingIdr ? rupiah(site.freeShippingIdr) : "")}</p>
             </div>
           </div>

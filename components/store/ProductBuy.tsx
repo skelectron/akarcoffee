@@ -12,7 +12,7 @@ type BuySize = Pick<Size, "id" | "grams" | "price" | "stock">;
 export function ProductBuy({
   product,
 }: {
-  product: { slug: string; name: string; brand: string; brandColor: string; own: boolean; roast: Roast; origin: string; sizes: BuySize[] };
+  product: { slug: string; name: string; brand: string; brandColor: string; own: boolean; roast: Roast; origin: string; sizes: BuySize[]; green?: boolean };
 }) {
   const { add } = useCart();
   const { region, t } = useRegion();
@@ -45,7 +45,7 @@ export function ProductBuy({
         </div>
       </div>
 
-      <div>
+      {!product.green && <div>
         <p className="label">{t.grind}</p>
         <div className="flex flex-wrap gap-2">
           {GRINDS.map((gr) => (
@@ -59,7 +59,7 @@ export function ProductBuy({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       <p className="text-sm text-muted">
         {size.stock > 0 ? (size.stock <= 3 ? <span className="text-ochre-dark">{t.lowStock(size.stock)}</span> : t.inStock) : t.soldOut}

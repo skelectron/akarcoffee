@@ -7,6 +7,7 @@ import { isAdmin, requireUser } from "@/lib/auth";
 import { grams } from "@/lib/format";
 import { DICTS } from "@/lib/i18n";
 import { getOrder, orderPath } from "@/lib/orders";
+import { serviceName } from "@/lib/shipping";
 import { SUPPLY_LABEL, type SupplyMode } from "@/lib/catalog";
 import {
   cancelOrderAction,
@@ -56,8 +57,9 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         : `Hi ${o.customer_name}, your order ${o.number} has shipped${o.courier ? ` with ${o.courier}` : ""}${o.tracking_number ? ` (tracking ${o.tracking_number})` : ""}. Thank you! ${buyerUrl}`
       : id
         ? `Halo ${o.customer_name}, terima kasih atas pesanan ${o.number}. Total ${m(o.total)}${o.shipping_set ? " sudah termasuk ongkir" : ""}. Detail & rekening pembayaran: ${buyerUrl}`
-        : `Hi ${o.customer_name}, thank you for order ${o.number}. Total including shipping: ${m(o.total)}. Payment link: [PayPal link]. Order details: ${buyerUrl}`;
+        : `Hi ${o.customer_name}, thank you for order ${o.number}. Total${o.shipping_set ? " including shipping" : ""}: ${m(o.total)}. Payment link: [PayPal link]. Order details: ${buyerUrl}`;
   const cost = items.reduce((s, i) => s + i.cost_idr * i.qty, 0);
+  const shipName = await serviceName(o.shipping_service);
 
   return (
     <>
@@ -112,7 +114,10 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               <div className="flex justify-between"><dt className="text-stone-500">Subtotal</dt><dd className="tabular-nums">{m(o.subtotal)}</dd></div>
               {Number(o.discount) > 0 && <div className="flex justify-between"><dt className="text-stone-500">Diskon</dt><dd className="tabular-nums">−{m(o.discount)}</dd></div>}
               <div className="flex justify-between">
-                <dt className="text-stone-500">Ongkir</dt>
+                <dt className="text-stone-500">
+                  Ongkir
+                  {shipName && <span className="ml-1 text-xs">· {shipName}{o.shipping_grams ? ` · ${(o.shipping_grams / 1000).toFixed(2)} kg` : ""}</span>}
+                </dt>
                 <dd className="tabular-nums">{o.shipping_set ? m(o.shipping) : <span className="text-amber-700">belum diisi</span>}</dd>
               </div>
               <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{m(o.total)}</dd></div>

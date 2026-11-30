@@ -16,9 +16,11 @@ type Row = {
   id: number; slug: string; name: string; brand_id: number; kind: string; origin: string; region: string; altitude: string; process: string;
   varietal: string; roast: string; notes_id: string; notes_en: string; description_id: string; description_en: string; badge: string | null;
   supply_mode: string | null; active: number; sort: number; added: string;
+  grade: string | null; screen_size: string | null; moisture_pct: number | null; cup_score: number | null; crop_year: string | null;
+  bulk_price_idr_kg: number | null; bulk_price_usd_kg: number | null; moq_kg: number | null; bulk_kg_available: number | null; sack_kg: number | null;
 };
 
-export default async function ProductEdit({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ brand?: string }> }) {
+export default async function ProductEdit({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ brand?: string; kind?: string }> }) {
   const admin = isAdmin(await requireUser());
   const { id } = await params;
   const sp = await searchParams;
@@ -94,9 +96,10 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
               </div>
               <div>
                 <label className="a-label">Jenis</label>
-                <select name="kind" defaultValue={p?.kind ?? "single"} className="a-input">
+                <select name="kind" defaultValue={p?.kind ?? (sp.kind === "green" ? "green" : "single")} className="a-input">
                   <option value="single">Single origin</option>
                   <option value="blend">Blend</option>
+                  <option value="green">Green bean</option>
                 </select>
               </div>
             </div>
@@ -120,6 +123,32 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
               <textarea name="description_en" rows={5} defaultValue={p?.description_en} className="a-input" />
             </div>
           </div>
+
+          <details className="a-card" open={p?.kind === "green" || sp.kind === "green"}>
+            <summary className="cursor-pointer font-semibold text-stone-900">Green bean — spesifikasi & harga karung</summary>
+            <p className="mt-1 text-xs text-stone-500">Hanya disimpan bila Jenis = Green bean. Ukuran di bawah = kemasan sampel (mis. 1 kg, 5 kg) yang dijual di toko; karungan via permintaan penawaran di /wholesale.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {(
+                [
+                  ["grade", "Grade", p?.grade, "Grade 1"],
+                  ["screen_size", "Screen", p?.screen_size, "16+"],
+                  ["crop_year", "Panen", p?.crop_year, "2026"],
+                  ["moisture_pct", "Kadar air (%)", p?.moisture_pct, "12"],
+                  ["cup_score", "Skor cupping", p?.cup_score, "84"],
+                  ["sack_kg", "Isi karung (kg)", p?.sack_kg, "60"],
+                  ["bulk_price_idr_kg", "Harga karung Rp/kg", p?.bulk_price_idr_kg, "165000"],
+                  ["bulk_price_usd_kg", "Harga karung USD/kg", p?.bulk_price_usd_kg, "10.50"],
+                  ["moq_kg", "Minimal order (kg)", p?.moq_kg, "60"],
+                  ["bulk_kg_available", "Stok karungan (kg)", p?.bulk_kg_available, "1000"],
+                ] as [string, string, string | number | null | undefined, string][]
+              ).map(([name, label, value, ph]) => (
+                <div key={name}>
+                  <label className="a-label">{label}</label>
+                  <input name={name} defaultValue={value == null ? "" : String(value)} placeholder={ph} className="a-input" />
+                </div>
+              ))}
+            </div>
+          </details>
 
           <div className="a-card">
             <h2 className="mb-3 font-semibold text-stone-900">Ukuran & harga</h2>

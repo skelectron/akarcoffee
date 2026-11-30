@@ -6,6 +6,7 @@ import { WhatsAppIcon } from "@/components/store/Icons";
 import { grams, rupiah, usd } from "@/lib/format";
 import { DICTS } from "@/lib/i18n";
 import { getOrderByNumber, orderToken, type OrderStatus } from "@/lib/orders";
+import { serviceName } from "@/lib/shipping";
 import { waLink } from "@/lib/site";
 import { getSite } from "@/lib/site-server";
 import { timingSafeEqual } from "node:crypto";
@@ -23,8 +24,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!data || !expected || expected.length !== given.length || !timingSafeEqual(expected, given)) notFound();
   const { order: o, items } = data;
   const t = DICTS[o.region];
-  const site = await getSite();
-  const m = (n: number) => (o.currency === "IDR" ? rupiah(Number(n)) : usd(Number(n)));
+  const [site, shipName] = await Promise.all([getSite(), serviceName(o.shipping_service)]);
+  const m =(n: number) => (o.currency === "IDR" ? rupiah(Number(n)) : usd(Number(n)));
   const step = STEPS.indexOf(o.status);
 
   const h = await headers();
@@ -110,7 +111,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <div className="flex justify-between"><dt className="text-muted">{t.subtotal}</dt><dd>{m(o.subtotal)}</dd></div>
             {Number(o.discount) > 0 && <div className="flex justify-between"><dt className="text-muted">Diskon</dt><dd>−{m(o.discount)}</dd></div>}
             <div className="flex justify-between">
-              <dt className="text-muted">{t.shipping}</dt>
+              <dt className="text-muted">{t.shipping}{shipName && <span className="block text-xs">{shipName}</span>}</dt>
               <dd>{o.shipping_set ? (Number(o.shipping) > 0 ? m(o.shipping) : t.shippingFree) : <span className="text-ochre-dark">{t.shippingPending}</span>}</dd>
             </div>
             <div className="flex justify-between border-t border-linen pt-2 text-base font-medium text-bark">

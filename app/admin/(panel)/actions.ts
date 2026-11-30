@@ -96,7 +96,7 @@ export async function saveProductAction(form: FormData) {
     ["slug", slug],
     ["name", name],
     ["brand_id", brandId],
-    ["kind", str(form, "kind") === "blend" ? "blend" : "single"],
+    ["kind", ["blend", "green"].includes(str(form, "kind")) ? str(form, "kind") : "single"],
     ["origin", str(form, "origin")],
     ["region", str(form, "region")],
     ["altitude", str(form, "altitude")],
@@ -113,6 +113,22 @@ export async function saveProductAction(form: FormData) {
     ["added", /^\d{4}-\d{2}-\d{2}$/.test(str(form, "added")) ? str(form, "added") : new Date().toISOString().slice(0, 10)],
   ];
   if (admin) fields.push(["supply_mode", ["purchase", "consignment"].includes(supply) ? supply : null]);
+  // green-bean lot specs (empty = not set)
+  const opt = (k: string) => str(form, k) || null;
+  const optNum = (k: string) => (str(form, k) === "" ? null : num(form, k));
+  if (str(form, "kind") === "green")
+    fields.push(
+      ["grade", opt("grade")],
+      ["screen_size", opt("screen_size")],
+      ["moisture_pct", optNum("moisture_pct")],
+      ["cup_score", optNum("cup_score")],
+      ["crop_year", opt("crop_year")],
+      ["bulk_price_idr_kg", str(form, "bulk_price_idr_kg") === "" ? null : int(form, "bulk_price_idr_kg")],
+      ["bulk_price_usd_kg", optNum("bulk_price_usd_kg")],
+      ["moq_kg", str(form, "moq_kg") === "" ? null : int(form, "moq_kg")],
+      ["bulk_kg_available", str(form, "bulk_kg_available") === "" ? null : int(form, "bulk_kg_available")],
+      ["sack_kg", str(form, "sack_kg") === "" ? null : int(form, "sack_kg")],
+    );
 
   // consignment with no cost entered: the roaster's share = price minus our commission
   const brand = await get<{ supply_mode: string; commission_pct: number }>("SELECT supply_mode, commission_pct FROM brands WHERE id = ?", brandId);
@@ -247,6 +263,73 @@ export async function changePasswordAction(form: FormData) {
   back("/admin/settings?tab=akun", { ok: "Akun diperbarui" });
 }
 
+// ---------- international shipping ----------
+
+export async function saveShippingPackAction(form: FormData) {
+  await requireUser("admin");
+  await setSetting("pack_base_grams", String(Math.max(0, int(form, "pack_base_grams"))));
+  await setSetting("pack_pct", String(Math.max(0, num(form, "pack_pct"))));
+  back("/admin/shipping", { ok: "Kemasan tersimpan" });
+}
+
+export async function saveServicesAction(form: FormData) {
+  await requireUser("admin");
+  const ids = form.getAll("service_id").map((v) => Number(v)).filter(Boolean);
+  for (const id of ids)
+    await run(
+      "UPDATE ship_services SET name_en = ?, name_id = ?, eta_en = ?, eta_id = ?, active = ? WHERE id = ?",
+      str(form, `name_en_${id}`), str(form, `name_id_${id}`), str(form, `eta_en_${id}`), str(form, `eta_id_${id}`), form.get(`active_${id}`) ? 1 : 0, id,
+    );
+  back("/admin/shipping", { ok: "Layanan tersimpan" });
+}
+
+/** Rate grid for one service: brackets (grams) × zones. Empty cells = not available for that weight. */
+export async function saveRatesAction(form: FormData) {
+  await requireUser("admin");
+  const serviceId = int(form, "service_id");
+  const to = `/admin/shipping?service=${serviceId}`;
+  const brackets = [...new Set(str(form, "brackets").split(/[\s,;]+/).map((x) => Math.round(Number(x))).filter((x) => x > 0))].sort((a, b) => a - b);
+  if (!brackets.length) back(to, { err: "Isi minimal satu batas berat (gram)" });
+  const zones = await all<{ id: number }>("SELECT id FROM ship_zones");
+  await tx(async () => {
+    await run("DELETE FROM ship_rates WHERE service_id = ?", serviceId);
+    for (const z of zones)
+      for (const g of brackets) {
+        const raw = str(form, `r_${z.id}_${g}`);
+        if (raw === "") continue;
+        await run("INSERT INTO ship_rates(zone_id, service_id, max_grams, price_usd) VALUES(?, ?, ?, ?)", z.id, serviceId, g, Math.round(num(form, `r_${z.id}_${g}`) * 100) / 100);
+      }
+  });
+  back(to, { ok: "Tarif tersimpan" });
+}
+
+export async function saveZoneAction(form: FormData) {
+  await requireUser("admin");
+  const id = int(form, "id");
+  const name = str(form, "name");
+  const countries = str(form, "countries").toUpperCase().split(/[^A-Z*]+/).filter(Boolean).join(",");
+  if (!name) back("/admin/shipping", { err: "Nama zona wajib diisi" });
+  if (id) await run("UPDATE ship_zones SET name = ?, countries = ?, sort = ? WHERE id = ?", name, countries, int(form, "sort"), id);
+  else await run("INSERT INTO ship_zones(name, countries, sort) VALUES(?, ?, ?)", name, countries, int(form, "sort"));
+  back("/admin/shipping", { ok: "Zona tersimpan" });
+}
+
+export async function deleteZoneAction(form: FormData) {
+  await requireUser("admin");
+  await run("DELETE FROM ship_zones WHERE id = ?", int(form, "id"));
+  back("/admin/shipping", { ok: "Zona dihapus" });
+}
+
+// ---------- wholesale requests ----------
+
+export async function inquiryStatusAction(form: FormData) {
+  await requireUser();
+  const status = str(form, "status");
+  if (!["new", "replied", "won", "lost"].includes(status)) back("/admin/wholesale", { err: "Status tidak valid" });
+  await run("UPDATE wholesale_inquiries SET status = ? WHERE id = ?", status, int(form, "id"));
+  back("/admin/wholesale", { ok: "Status diperbarui" });
+}
+
 // ---------- orders ----------
 
 async function orderStep(form: FormData, fn: (id: number, user: string) => Promise<void>, ok: string) {
@@ -307,6 +390,9 @@ export async function createManualOrderAction(form: FormData) {
       },
       items,
       notes: str(form, "notes"),
+      // worldwide: empty shipping + a service = price from the rate table
+      countryCode: str(form, "country_code") || undefined,
+      shippingService: str(form, "ship_service") || undefined,
       shipping: shippingRaw === "" ? null : num(form, "shipping"),
       discount: num(form, "discount"),
       paid: !!form.get("paid"),

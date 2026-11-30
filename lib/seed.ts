@@ -3,15 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { get, run, setSetting } from "./db";
 import { env } from "./env";
 import { hashPassword } from "./password";
-import { BRANDS, PRODUCTS } from "./seed-data";
+import { BRANDS, PRODUCTS, type Brand, type Product } from "./seed-data";
+import { DEFAULT_BRACKETS, DEFAULT_SERVICES, DEFAULT_ZONES, expressFromEconomy } from "./shipping-defaults";
 
-/** Sample supply terms for the demo roasters: "both" models are represented. */
+/** Supply terms on first insert; partner roasters start as "beli putus" — change per roaster in /admin. */
 const SUPPLY: Record<string, { mode: string; commission: number }> = {
   "akar-coffee": { mode: "own", commission: 0 },
-  "lereng-roastery": { mode: "consignment", commission: 25 },
-  "sumbu-coffee-lab": { mode: "consignment", commission: 30 },
-  "tanah-tinggi": { mode: "purchase", commission: 0 },
-  "pagi-kopi": { mode: "purchase", commission: 0 },
 };
 
 /**
@@ -52,35 +49,94 @@ export async function seed() {
   for (const [k, v] of Object.entries(defaults)) await setSetting(k, v);
 
   const brandIds: Record<string, number> = {};
-  for (const [i, b] of BRANDS.entries()) {
-    const s = SUPPLY[b.slug] ?? { mode: "purchase", commission: 0 };
-    const { id } = await run(
-      `INSERT INTO brands(slug, name, city, since, own, color, tagline_id, tagline_en, story_id, story_en, supply_mode, commission_pct, sort)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      b.slug, b.name, b.city, b.since, b.own ? 1 : 0, b.color, b.tagline.id, b.tagline.en, b.story.id, b.story.en, s.mode, s.commission, i,
-    );
-    brandIds[b.slug] = id;
-  }
+  for (const [i, b] of BRANDS.entries()) brandIds[b.slug] = await insertBrand(b, i);
+  for (const [i, p] of PRODUCTS.entries()) await insertProduct(p, brandIds[p.brand], i);
+  await seedShipping();
+  await setSetting("catalog_v2", "1");
+}
 
-  for (const [i, p] of PRODUCTS.entries()) {
-    const s = SUPPLY[p.brand] ?? { mode: "purchase", commission: 0 };
-    const { id } = await run(
-      `INSERT INTO products(slug, name, brand_id, kind, origin, region, altitude, process, varietal, roast, notes_id, notes_en,
-         description_id, description_en, badge, added, sort)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.slug, p.name, brandIds[p.brand], p.kind, p.origin, p.region, p.altitude, p.process, p.varietal, p.roast,
-      p.notes.id.join(", "), p.notes.en.join(", "), p.description.id, p.description.en, p.badge ?? null, p.added, i,
+async function insertBrand(b: Brand, sort: number) {
+  const s = SUPPLY[b.slug] ?? { mode: "purchase", commission: 0 };
+  const { id } = await run(
+    `INSERT INTO brands(slug, name, city, since, own, color, tagline_id, tagline_en, story_id, story_en, supply_mode, commission_pct, sort)
+     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    b.slug, b.name, b.city, b.since ?? null, b.own ? 1 : 0, b.color, b.tagline.id, b.tagline.en, b.story.id, b.story.en, s.mode, s.commission, sort,
+  );
+  return id;
+}
+
+async function insertProduct(p: Product, brandId: number, sort: number) {
+  const s = SUPPLY[p.brand] ?? { mode: "purchase", commission: 0 };
+  const g = p.green;
+  const { id } = await run(
+    `INSERT INTO products(slug, name, brand_id, kind, origin, region, altitude, process, varietal, roast, notes_id, notes_en,
+       description_id, description_en, badge, added, sort,
+       grade, screen_size, moisture_pct, cup_score, crop_year, bulk_price_idr_kg, bulk_price_usd_kg, moq_kg, bulk_kg_available, sack_kg)
+     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    p.slug, p.name, brandId, p.kind, p.origin, p.region, p.altitude, p.process, p.varietal, p.roast,
+    p.notes.id.join(", "), p.notes.en.join(", "), p.description.id, p.description.en, p.badge ?? null, p.added, sort,
+    g?.grade ?? null, g?.screen ?? null, g?.moisture ?? null, g?.cup ?? null, g?.crop ?? null,
+    g?.bulkIdrKg ?? null, g?.bulkUsdKg ?? null, g?.moqKg ?? null, g?.kgAvailable ?? null, g?.sackKg ?? null,
+  );
+  for (const size of p.sizes) {
+    // demo costs: own roast ≈ 45 % of price, green ≈ 65 %, bought beans ≈ 60 %, consignment = price minus our commission
+    const ratio = p.kind === "green" ? 0.65 : s.mode === "own" ? 0.45 : s.mode === "consignment" ? 1 - s.commission / 100 : 0.6;
+    const cost = Math.round((size.price.idr * ratio) / 500) * 500;
+    const sku = `${p.slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-${size.grams}`;
+    const v = await run(
+      "INSERT INTO variants(product_id, sku, grams, price_idr, price_usd, cost_idr, stock) VALUES(?, ?, ?, ?, ?, ?, ?)",
+      id, sku, size.grams, size.price.idr, size.price.usd, cost, size.stock,
     );
-    for (const size of p.sizes) {
-      // demo costs: own roast ≈ 45 % of price, bought beans ≈ 60 %, consignment = price minus our commission
-      const ratio = s.mode === "own" ? 0.45 : s.mode === "consignment" ? 1 - s.commission / 100 : 0.6;
-      const cost = Math.round((size.price.idr * ratio) / 500) * 500;
-      const sku = `${p.slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-${size.grams}`;
-      const v = await run(
-        "INSERT INTO variants(product_id, sku, grams, price_idr, price_usd, cost_idr, stock) VALUES(?, ?, ?, ?, ?, ?, ?)",
-        id, sku, size.grams, size.price.idr, size.price.usd, cost, size.stock,
-      );
-      if (size.stock) await run("INSERT INTO stock_moves(variant_id, qty, type, note, balance, user_name) VALUES(?, ?, 'initial', 'Stok awal', ?, 'system')", v.id, size.stock, size.stock);
+    if (size.stock) await run("INSERT INTO stock_moves(variant_id, qty, type, note, balance, user_name) VALUES(?, ?, 'initial', 'Stok awal', ?, 'system')", v.id, size.stock, size.stock);
+  }
+}
+
+/** Starting international shipping table, only when there is none yet. */
+async function seedShipping() {
+  if ((await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM ship_zones"))?.n) return;
+  const services: Record<string, number> = {};
+  for (const [i, s] of DEFAULT_SERVICES.entries()) {
+    const existing = await get<{ id: number }>("SELECT id FROM ship_services WHERE code = ?", s.code);
+    services[s.code] =
+      existing?.id ??
+      (await run("INSERT INTO ship_services(code, name_en, name_id, eta_en, eta_id, sort) VALUES(?, ?, ?, ?, ?, ?)", s.code, s.name_en, s.name_id, s.eta_en, s.eta_id, i)).id;
+  }
+  for (const [i, z] of DEFAULT_ZONES.entries()) {
+    const { id } = await run("INSERT INTO ship_zones(name, countries, sort) VALUES(?, ?, ?)", z.name, z.countries, i);
+    for (const [j, max] of DEFAULT_BRACKETS.entries()) {
+      await run("INSERT INTO ship_rates(zone_id, service_id, max_grams, price_usd) VALUES(?, ?, ?, ?)", id, services.economy, max, z.economy[j]);
+      await run("INSERT INTO ship_rates(zone_id, service_id, max_grams, price_usd) VALUES(?, ?, ?, ?)", id, services.express, max, expressFromEconomy(z.economy[j]));
     }
   }
+  if (!(await get("SELECT 1 FROM settings WHERE key = 'pack_base_grams'"))) await setSetting("pack_base_grams", "200");
+  if (!(await get("SELECT 1 FROM settings WHERE key = 'pack_pct'"))) await setSetting("pack_pct", "10");
+}
+
+/** The made-up roasters from the first version, hidden (not deleted: orders may reference them). */
+const OLD_SAMPLE_BRANDS = ["lereng-roastery", "tanah-tinggi", "sumbu-coffee-lab", "pagi-kopi"];
+
+/**
+ * One-time update of an existing database: hides the sample roasters, adds the real partner roasters,
+ * the green-bean lots and the international shipping table. Runs inside init(); guarded by `catalog_v2`.
+ */
+export async function catalogV2() {
+  if (await get("SELECT 1 FROM settings WHERE key = 'catalog_v2'")) return;
+  if (!(await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users"))?.n) return; // fresh database: seed() does it
+  await run(`UPDATE brands SET active = 0 WHERE slug IN (${OLD_SAMPLE_BRANDS.map(() => "?").join(", ")})`, ...OLD_SAMPLE_BRANDS);
+
+  const brandIds: Record<string, number> = {};
+  const maxSort = async (table: string) => (await get<{ n: number }>(`SELECT COALESCE(MAX(sort), 0)::int AS n FROM ${table}`))!.n;
+  let sort = await maxSort("brands");
+  for (const b of BRANDS) {
+    const row = await get<{ id: number }>("SELECT id FROM brands WHERE slug = ?", b.slug);
+    brandIds[b.slug] = row?.id ?? (await insertBrand(b, ++sort));
+  }
+  sort = await maxSort("products");
+  for (const p of PRODUCTS) {
+    if (await get("SELECT 1 FROM products WHERE slug = ?", p.slug)) continue;
+    await insertProduct(p, brandIds[p.brand], ++sort);
+  }
+  await seedShipping();
+  await setSetting("catalog_v2", "1");
+  console.warn("[akar] catalog v2: sample roasters hidden, partner roasters, green beans and shipping table added");
 }

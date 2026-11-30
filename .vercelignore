@@ -1,0 +1,3 @@
+# local-only files, never upload
+data
+.env*.local

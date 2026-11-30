@@ -4,6 +4,8 @@ import { GRINDS, type Grind, type Roast } from "./coffee";
 import { all, get, run, tx } from "./db";
 import { env } from "./env";
 import type { Region } from "./i18n";
+import { countryName, isCountry } from "./countries";
+import { pickShipping } from "./shipping";
 import { getSite } from "./site-server";
 import { moveStock } from "./stock";
 
@@ -23,6 +25,7 @@ export type Order = {
   state: string | null; postal_code: string | null; country: string | null; notes: string | null;
   status: OrderStatus; payment_status: "unpaid" | "paid"; payment_method: string | null;
   subtotal: number; shipping: number; shipping_set: number; discount: number; total: number;
+  country_code: string | null; shipping_service: string | null; shipping_grams: number | null;
   courier: string | null; tracking_number: string | null; created_by: string | null;
   created_at: string; paid_at: string | null; shipped_at: string | null; completed_at: string | null; cancelled_at: string | null;
 };
@@ -78,6 +81,9 @@ export type NewOrder = {
   customer: { name: string; phone?: string; email?: string; address?: string; city?: string; state?: string; postalCode?: string; country?: string };
   items: { variantId: number; qty: number; grind: string }[];
   notes?: string;
+  /** worldwide: ISO-2 country and chosen service; the price is recomputed from the rate table */
+  countryCode?: string;
+  shippingService?: string;
   /** manual orders: known shipping cost and discount, in the order currency */
   shipping?: number | null;
   discount?: number;
@@ -95,16 +101,20 @@ export async function createOrder(input: NewOrder): Promise<{ id: number; number
   const lines = input.items.filter((i) => Number.isInteger(i.variantId) && Number.isInteger(i.qty) && i.qty > 0 && i.qty <= 100);
   if (!lines.length) throw new Error("Keranjang kosong / cart is empty");
   const site = await getSite();
+  const countryCode = currency === "USD" && input.countryCode && isCountry(input.countryCode) ? input.countryCode.toUpperCase() : null;
+  // international rate from the table (null → shipping is confirmed by hand later)
+  const ship = countryCode && input.shippingService && input.shipping == null ? await pickShipping(countryCode, input.shippingService, lines) : null;
+  if (input.channel === "website" && input.shippingService && !ship) throw new Error("Shipping option is no longer available — please choose again");
 
   return tx(async () => {
     const rows: Omit<OrderItem, "id" | "order_id">[] = [];
     for (const l of lines) {
       const v = await get<{
         id: number; sku: string; grams: number; stock: number; price_idr: number; price_usd: number; cost_idr: number; active: number;
-        product_id: number; name: string; brand_id: number; brand_name: string; supply_mode: string; commission_pct: number;
+        product_id: number; name: string; brand_id: number; brand_name: string; supply_mode: string; commission_pct: number; kind: string;
       }>(
         `SELECT v.id, v.sku, v.grams, v.stock, v.price_idr, v.price_usd::float AS price_usd, v.cost_idr, v.active * p.active * b.active AS active,
-                p.id AS product_id, p.name, b.id AS brand_id, b.name AS brand_name,
+                p.id AS product_id, p.name, p.kind, b.id AS brand_id, b.name AS brand_name,
                 COALESCE(p.supply_mode, b.supply_mode) AS supply_mode, b.commission_pct
          FROM variants v JOIN products p ON p.id = v.product_id JOIN brands b ON b.id = p.brand_id
          WHERE v.id = ? FOR UPDATE OF v`,
@@ -115,7 +125,7 @@ export async function createOrder(input: NewOrder): Promise<{ id: number; number
       if (v.stock < already + l.qty) throw new Error(`Stok ${v.name} ${v.grams} g tinggal ${v.stock} / only ${v.stock} left`);
       rows.push({
         variant_id: v.id, product_id: v.product_id, brand_id: v.brand_id, name: v.name, brand_name: v.brand_name, sku: v.sku, grams: v.grams,
-        grind: (GRINDS as readonly string[]).includes(l.grind) ? (l.grind as Grind) : "whole", qty: l.qty,
+        grind: v.kind !== "green" && (GRINDS as readonly string[]).includes(l.grind) ? (l.grind as Grind) : "whole", qty: l.qty,
         price: currency === "IDR" ? v.price_idr : round2(Number(v.price_usd)),
         cost_idr: v.cost_idr, supply_mode: v.supply_mode, commission_pct: Number(v.commission_pct),
       });
@@ -125,6 +135,7 @@ export async function createOrder(input: NewOrder): Promise<{ id: number; number
     let shipping = 0;
     let shippingSet = 0;
     if (input.shipping != null) [shipping, shippingSet] = [round2(input.shipping), 1];
+    else if (ship) [shipping, shippingSet] = [ship.price, 1];
     else if (currency === "IDR" && site.freeShippingIdr > 0 && subtotal >= site.freeShippingIdr) shippingSet = 1;
     const discount = round2(Math.min(input.discount ?? 0, subtotal));
     const c = input.customer;
@@ -132,12 +143,13 @@ export async function createOrder(input: NewOrder): Promise<{ id: number; number
     const tmp = `TMP-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const { id } = await run(
       `INSERT INTO orders(number, channel, region, currency, customer_name, phone, email, address, city, state, postal_code, country, notes,
-         subtotal, shipping, shipping_set, discount, total, created_by, payment_method)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         subtotal, shipping, shipping_set, discount, total, created_by, payment_method, country_code, shipping_service, shipping_grams)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       tmp, input.channel, input.region, currency, c.name, c.phone || null, c.email || null, c.address || null, c.city || null, c.state || null,
-      c.postalCode || null, input.region === "id" ? "Indonesia" : c.country || null, input.notes || null,
+      c.postalCode || null, input.region === "id" ? "Indonesia" : (countryCode && countryName(countryCode)) || c.country || null, input.notes || null,
       subtotal, shipping, shippingSet, discount, round2(subtotal + shipping - discount), input.user,
       input.paymentMethod || (currency === "IDR" ? "Transfer bank" : "PayPal / kartu"),
+      countryCode, ship?.code ?? null, ship?.grams ?? null,
     );
     const d = (await get<{ d: string }>(`SELECT to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYMMDD') AS d`))!.d;
     const number = `AK${d}-${String(id).padStart(4, "0")}`;
@@ -151,7 +163,7 @@ export async function createOrder(input: NewOrder): Promise<{ id: number; number
       );
       await moveStock(r.variant_id!, -r.qty, "sale", number, input.user);
     }
-    await logEvent(id, "created", `${CHANNEL_LABEL[input.channel]} · ${currency}`, input.user);
+    await logEvent(id, "created", `${CHANNEL_LABEL[input.channel]} · ${currency}${ship ? ` · ${ship.name.en} ${ship.grams} g` : ""}`, input.user);
     if (input.paid) await markPaid(id, input.paymentMethod ?? null, input.user);
     return { id, number };
   });

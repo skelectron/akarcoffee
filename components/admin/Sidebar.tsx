@@ -12,6 +12,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { href: "/admin/orders", label: "Pesanan", icon: "M6 6h15l-1.5 9h-12L6 6Zm0 0L5 3H2m6 18a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" },
       { href: "/admin/orders/new", label: "Pesanan manual", icon: "M12 5v14M5 12h14" },
+      { href: "/admin/wholesale", label: "Permintaan grosir", icon: "M4 6h16v12H4V6Zm0 0 8 7 8-7" },
     ],
   },
   {
@@ -24,6 +25,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   },
   {
     items: [
+      { href: "/admin/shipping", label: "Ongkir internasional", adminOnly: true, icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z" },
       { href: "/admin/settings", label: "Pengaturan", adminOnly: true, icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.2-1.3L14.4 3h-4l-.4 2.4a7.5 7.5 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1c.7.6 1.4 1 2.2 1.3l.4 2.4h4l.4-2.4c.8-.3 1.5-.7 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3Z" },
     ],
   },

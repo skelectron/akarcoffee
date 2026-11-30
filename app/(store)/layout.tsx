@@ -13,9 +13,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <RegionProvider region={region} site={site}>
       <CartProvider>
-        <Header />
+        <div className="contents print:hidden"><Header /></div>
         <main className="min-h-[60vh]">{children}</main>
-        <Footer />
+        <div className="print:hidden"><Footer /></div>
         <CartDrawer />
       </CartProvider>
     </RegionProvider>

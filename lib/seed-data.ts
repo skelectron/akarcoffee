@@ -1,6 +1,10 @@
 /**
- * Initial catalog, inserted into the database on first start (lib/seed.ts). After that, edit in /admin.
- * The partner roasters below are SAMPLE brands with made-up products.
+ * Initial catalog, inserted into the database on first start (lib/seed.ts), and added to existing
+ * databases once by catalogV2(). After that, edit in /admin.
+ *
+ * Partner roasters (Awi Coffee, Excelso, Rosso, Sakha) are real partners, but their city, story and
+ * products here are PLACEHOLDERS — replace them with the roasters' real line-up in /admin.
+ * Green-bean lots and their prices are SAMPLES too.
  */
 import type { Price } from "./format";
 import type { Roast } from "./coffee";
@@ -12,7 +16,7 @@ export type Brand = {
   slug: string;
   name: string;
   city: string;
-  since: number;
+  since?: number;
   own?: boolean;
   /** label colour used on the placeholder bag art */
   color: string;
@@ -22,11 +26,26 @@ export type Brand = {
 
 export type Size = { grams: number; price: Price; stock: number };
 
+/** Green-bean lot specs; sacks are sold per kg on quote, sample bags through the normal sizes. */
+export type GreenSpec = {
+  grade: string;
+  screen: string;
+  moisture: number;
+  cup: number;
+  crop: string;
+  bulkIdrKg: number;
+  bulkUsdKg: number;
+  moqKg: number;
+  kgAvailable: number;
+  sackKg: number;
+};
+
 export type Product = {
   slug: string;
   name: string;
   brand: string;
-  kind: "single" | "blend";
+  kind: "single" | "blend" | "green";
+  green?: GreenSpec;
   origin: string; // shop filter, e.g. "Gayo"
   region: string; // e.g. "Aceh Tengah, Sumatra"
   altitude: string;
@@ -54,52 +73,49 @@ export const BRANDS: Brand[] = [
       en: "Our own roasting line. Green beans bought directly from farmers in Gayo, Kintamani, Toraja and Flores, roasted in small batches every week.",
     },
   },
+  // ---------- partner roasters: city / story are placeholders, fill in /admin ----------
   {
-    slug: "lereng-roastery",
-    name: "Lereng Roastery",
-    city: "Bandung",
-    since: 2019,
-    color: "#5d6b3a",
-    tagline: { id: "Kopi dari lereng gunung Jawa Barat.", en: "Coffee from the slopes of West Java." },
+    slug: "awi-coffee",
+    name: "Awi Coffee",
+    city: "",
+    color: "#6b4a2b",
+    tagline: { id: "Roaster partner Akar Coffee.", en: "An Akar Coffee partner roaster." },
     story: {
-      id: "Roaster kecil di kaki Gunung Malabar yang fokus pada kopi Priangan dengan proses eksperimental.",
-      en: "A small roaster at the foot of Mount Malabar focused on Preanger coffee and experimental processing.",
+      id: "Profil roaster ini belum diisi. Lengkapi cerita, kota dan tahun berdiri di back office.",
+      en: "This roaster's profile is still to come. Add their story, city and founding year in the back office.",
     },
   },
   {
-    slug: "tanah-tinggi",
-    name: "Tanah Tinggi Coffee",
-    city: "Medan",
-    since: 2016,
-    color: "#7a3b2a",
-    tagline: { id: "Karakter Sumatra yang tebal dan earthy.", en: "Bold, earthy Sumatran character." },
+    slug: "excelso",
+    name: "Excelso",
+    city: "",
+    color: "#8a2f2a",
+    tagline: { id: "Roaster partner Akar Coffee.", en: "An Akar Coffee partner roaster." },
     story: {
-      id: "Dari Medan, Tanah Tinggi menyangrai kopi Mandailing dan Lintong dengan profil klasik yang tebal.",
-      en: "Based in Medan, Tanah Tinggi roasts Mandheling and Lintong coffees with a classic, full-bodied profile.",
+      id: "Profil roaster ini belum diisi. Lengkapi cerita, kota dan tahun berdiri di back office.",
+      en: "This roaster's profile is still to come. Add their story, city and founding year in the back office.",
     },
   },
   {
-    slug: "sumbu-coffee-lab",
-    name: "Sumbu Coffee Lab",
-    city: "Yogyakarta",
-    since: 2021,
-    color: "#2f5d62",
-    tagline: { id: "Kopi timur Indonesia, diseduh dengan rasa ingin tahu.", en: "Eastern Indonesian coffee, roasted with curiosity." },
+    slug: "rosso",
+    name: "Rosso",
+    city: "",
+    color: "#a0302f",
+    tagline: { id: "Roaster partner Akar Coffee.", en: "An Akar Coffee partner roaster." },
     story: {
-      id: "Laboratorium sangrai kecil yang mengangkat kopi dari Papua, Flores dan Temanggung.",
-      en: "A small roasting lab championing coffees from Papua, Flores and Temanggung.",
+      id: "Profil roaster ini belum diisi. Lengkapi cerita, kota dan tahun berdiri di back office.",
+      en: "This roaster's profile is still to come. Add their story, city and founding year in the back office.",
     },
   },
   {
-    slug: "pagi-kopi",
-    name: "Pagi Kopi",
-    city: "Malang",
-    since: 2018,
-    color: "#b5762a",
-    tagline: { id: "Kopi harian untuk pagi yang baik.", en: "Everyday coffee for good mornings." },
+    slug: "sakha",
+    name: "Sakha",
+    city: "",
+    color: "#2f5a4a",
+    tagline: { id: "Roaster partner Akar Coffee.", en: "An Akar Coffee partner roaster." },
     story: {
-      id: "Blend dan robusta fine dari Jawa Timur — pas untuk espresso, susu, dan kopi tubruk.",
-      en: "Blends and fine robusta from East Java — made for espresso, milk drinks and kopi tubruk.",
+      id: "Profil roaster ini belum diisi. Lengkapi cerita, kota dan tahun berdiri di back office.",
+      en: "This roaster's profile is still to come. Add their story, city and founding year in the back office.",
     },
   },
 ];
@@ -214,162 +230,108 @@ export const PRODUCTS: Product[] = [
     sizes: sizes(110_000, 12.99, [40, 20, 15]),
   },
 
-  // ---------- partner roasters (sample data) ----------
-  {
-    slug: "lereng-malabar-natural",
-    name: "Malabar Natural",
-    brand: "lereng-roastery",
-    kind: "single",
-    origin: "Jawa",
-    region: "Pangalengan, Jawa Barat",
-    altitude: "1.400–1.700 m",
-    process: "Natural",
-    varietal: "Sigararutang, Lini S",
-    roast: "light",
-    notes: { id: ["Stroberi", "Kakao", "Gula merah"], en: ["Strawberry", "Cacao", "Brown sugar"] },
-    description: {
-      id: "Kopi Priangan klasik dengan proses natural — manis buah beri yang jelas dan body sedang.",
-      en: "Classic Preanger coffee, naturally processed — clear berry sweetness and a medium body.",
-    },
-    badge: "new",
-    added: "2026-11-15",
-    sizes: sizes(115_000, 13.99),
-  },
-  {
-    slug: "lereng-puntang-honey",
-    name: "Puntang Honey",
-    brand: "lereng-roastery",
-    kind: "single",
-    origin: "Jawa",
-    region: "Gunung Puntang, Jawa Barat",
-    altitude: "1.300–1.500 m",
-    process: "Honey",
-    varietal: "Typica, Ateng",
-    roast: "medium",
-    notes: { id: ["Jeruk nipis", "Karamel", "Bunga"], en: ["Lime", "Caramel", "Floral"] },
-    description: {
-      id: "Cerah dan floral dengan manis karamel. Seimbang untuk filter maupun espresso.",
-      en: "Bright and floral with caramel sweetness. Balanced as filter or espresso.",
-    },
-    added: "2026-09-01",
-    sizes: sizes(118_000, 13.99),
-  },
-  {
-    slug: "tanah-tinggi-mandailing",
-    name: "Mandailing Grade 1",
-    brand: "tanah-tinggi",
-    kind: "single",
-    origin: "Sumatra",
-    region: "Mandailing Natal, Sumatra Utara",
-    altitude: "1.100–1.500 m",
-    process: "Giling basah (wet-hulled)",
-    varietal: "Sigararutang, Typica",
-    roast: "dark",
-    notes: { id: ["Tanah", "Tembakau", "Cokelat hitam"], en: ["Earthy", "Tobacco", "Dark chocolate"] },
-    description: {
-      id: "Kopi Sumatra yang tebal dan rendah asam, dengan karakter earthy khas giling basah.",
-      en: "A heavy-bodied, low-acid Sumatran with the earthy character of wet-hulling.",
-    },
-    badge: "best",
-    added: "2026-06-10",
-    sizes: sizes(105_000, 12.99),
-  },
-  {
-    slug: "tanah-tinggi-lintong",
-    name: "Lintong Nihuta",
-    brand: "tanah-tinggi",
-    kind: "single",
-    origin: "Sumatra",
-    region: "Humbang Hasundutan, Sumatra Utara",
-    altitude: "1.300–1.500 m",
-    process: "Giling basah (wet-hulled)",
-    varietal: "Ateng, Sigararutang",
-    roast: "medium-dark",
-    notes: { id: ["Cedar", "Gula aren", "Rempah"], en: ["Cedar", "Palm sugar", "Spice"] },
-    description: {
-      id: "Dari dataran tinggi selatan Danau Toba. Herbal, manis, dan berempah.",
-      en: "From the highlands south of Lake Toba. Herbal, sweet and spicy.",
-    },
-    added: "2026-08-01",
-    sizes: sizes(110_000, 12.99),
-  },
-  {
-    slug: "sumbu-wamena",
-    name: "Papua Wamena",
-    brand: "sumbu-coffee-lab",
-    kind: "single",
-    origin: "Papua",
-    region: "Lembah Baliem, Papua",
-    altitude: "1.500–2.000 m",
-    process: "Washed",
-    varietal: "Typica",
-    roast: "medium",
-    notes: { id: ["Cokelat", "Rempah", "Buah kering"], en: ["Chocolate", "Spice", "Dried fruit"] },
-    description: {
-      id: "Kopi Typica tua dari Lembah Baliem, ditanam tanpa pupuk kimia. Langka, manis, dan bersih.",
-      en: "Heirloom Typica from the Baliem Valley, grown without chemical fertilisers. Rare, sweet and clean.",
-    },
-    badge: "new",
-    added: "2026-11-25",
-    sizes: sizes(150_000, 17.99, [10, 5, 2]),
-  },
-  {
-    slug: "sumbu-temanggung-robusta",
-    name: "Temanggung Fine Robusta",
-    brand: "sumbu-coffee-lab",
-    kind: "single",
-    origin: "Jawa",
-    region: "Temanggung, Jawa Tengah",
-    altitude: "700–900 m",
-    process: "Natural",
-    varietal: "Robusta",
-    roast: "medium-dark",
-    notes: { id: ["Kacang panggang", "Cokelat", "Gula aren"], en: ["Roasted peanut", "Chocolate", "Palm sugar"] },
-    description: {
-      id: "Robusta petik merah yang diproses dengan teliti — manis dan tebal, jauh dari pahit gosong.",
-      en: "Red-cherry-picked robusta, carefully processed — sweet and heavy, nothing like burnt bitterness.",
-    },
-    added: "2026-07-20",
-    sizes: sizes(85_000, 10.99),
-  },
-  {
-    slug: "pagi-kopi-house-blend",
-    name: "Pagi House Blend",
-    brand: "pagi-kopi",
-    kind: "blend",
-    origin: "Blend",
-    region: "Dampit · Ijen",
-    altitude: "600–1.400 m",
-    process: "Washed & natural",
-    varietal: "Arabica 60%, robusta 40%",
-    roast: "dark",
-    notes: { id: ["Cokelat", "Karamel gosong", "Kacang"], en: ["Chocolate", "Burnt caramel", "Nutty"] },
-    description: {
-      id: "Blend harian untuk kopi susu gula aren dan tubruk. Tebal, manis, dan konsisten.",
-      en: "An everyday blend for iced palm-sugar lattes and kopi tubruk. Bold, sweet and consistent.",
-    },
-    badge: "best",
-    added: "2026-05-05",
-    sizes: sizes(80_000, 9.99, [50, 30, 20]),
-  },
-  {
-    slug: "pagi-kopi-ijen-raung",
-    name: "Ijen Raung",
-    brand: "pagi-kopi",
-    kind: "single",
-    origin: "Jawa",
-    region: "Bondowoso, Jawa Timur",
-    altitude: "1.100–1.500 m",
-    process: "Washed",
-    varietal: "Lini S, Typica",
-    roast: "medium",
-    notes: { id: ["Gula kelapa", "Jeruk", "Kayu manis"], en: ["Coconut sugar", "Citrus", "Cinnamon"] },
-    description: {
-      id: "Dari kebun di antara Gunung Ijen dan Raung. Manis, bersih, dan sedikit berempah.",
-      en: "From farms between Mount Ijen and Mount Raung. Sweet, clean and gently spiced.",
-    },
-    added: "2026-10-18",
-    sizes: sizes(100_000, 11.99, [20, 8, 0]),
-  },
+  // ---------- partner roasters: PLACEHOLDER products, replace with the real line-up ----------
+  partner("awi-coffee", "awi-house-blend", "Awi House Blend", "blend", "Blend", "Gayo · Jawa", "Washed & natural", "Arabica, robusta fine", "medium-dark",
+    ["Cokelat", "Gula aren", "Kacang"], ["Chocolate", "Palm sugar", "Nutty"], 105_000, 12.49, "best"),
+  partner("awi-coffee", "awi-java-preanger", "Java Preanger", "single", "Jawa", "Jawa Barat", "Washed", "Sigararutang, Lini S", "medium",
+    ["Gula merah", "Jeruk", "Teh"], ["Brown sugar", "Citrus", "Tea"], 115_000, 13.49),
+  partner("excelso", "excelso-toraja", "Toraja", "single", "Toraja", "Tana Toraja, Sulawesi", "Washed", "Typica, S795", "medium",
+    ["Karamel", "Rempah", "Cokelat"], ["Caramel", "Spice", "Chocolate"], 125_000, 14.49),
+  partner("excelso", "excelso-espresso-blend", "Espresso Blend", "blend", "Blend", "Sumatra · Jawa", "Washed & wet-hulled", "Arabica", "dark",
+    ["Cokelat hitam", "Karamel gosong", "Kayu"], ["Dark chocolate", "Burnt caramel", "Woody"], 110_000, 12.99),
+  partner("rosso", "rosso-espresso", "Rosso Espresso", "blend", "Blend", "Gayo · Temanggung", "Washed & natural", "Arabica 70%, robusta fine 30%", "dark",
+    ["Cokelat", "Hazelnut", "Gula aren"], ["Chocolate", "Hazelnut", "Palm sugar"], 100_000, 11.99, "best"),
+  partner("rosso", "rosso-bali-kintamani", "Bali Kintamani", "single", "Kintamani", "Bangli, Bali", "Natural", "Kopyol, S795", "medium",
+    ["Jeruk", "Madu", "Buah merah"], ["Orange", "Honey", "Red fruit"], 120_000, 13.99, "new"),
+  partner("sakha", "sakha-gayo-natural", "Gayo Natural", "single", "Gayo", "Aceh Tengah, Sumatra", "Natural", "Ateng, Tim Tim", "light",
+    ["Stroberi", "Anggur", "Kakao"], ["Strawberry", "Grape", "Cacao"], 130_000, 14.99, "new"),
+  partner("sakha", "sakha-flores-bajawa", "Flores Bajawa", "single", "Flores", "Ngada, Nusa Tenggara Timur", "Semi-washed", "Lini S, Typica", "medium",
+    ["Cokelat susu", "Vanila", "Apel"], ["Milk chocolate", "Vanilla", "Apple"], 118_000, 13.99),
+
+  // ---------- green beans (Akar Coffee, SAMPLE lots and prices) ----------
+  green("green-gayo-grade-1", "Gayo Grade 1", "Gayo", "Aceh Tengah, Sumatra", "1.400–1.600 m", "Giling basah (wet-hulled)", "Ateng, Tim Tim, Bourbon",
+    { grade: "Grade 1", screen: "16+", moisture: 12.5, cup: 84, bulkIdrKg: 165_000, bulkUsdKg: 10.5, kgAvailable: 1800 },
+    ["Cokelat", "Rempah", "Herbal"], ["Chocolate", "Spice", "Herbal"],
+    { id: "Gayo klasik dari koperasi petani di Bener Meriah dan Aceh Tengah. Body tebal, rendah asam, cocok untuk espresso dan blend.",
+      en: "Classic Gayo from farmer co-ops in Bener Meriah and Central Aceh. Heavy body, low acidity — a workhorse for espresso and blends." }),
+  green("green-gayo-natural", "Gayo Natural Specialty", "Gayo", "Aceh Tengah, Sumatra", "1.500–1.650 m", "Natural", "Ateng, Tim Tim",
+    { grade: "Specialty", screen: "16+", moisture: 11.5, cup: 86, bulkIdrKg: 230_000, bulkUsdKg: 14.5, kgAvailable: 600 },
+    ["Anggur", "Stroberi", "Cokelat hitam"], ["Wine", "Strawberry", "Dark chocolate"],
+    { id: "Ceri dijemur utuh di para-para selama 3–4 minggu. Buah yang jelas dan manis, untuk filter dan espresso single origin.",
+      en: "Whole cherries dried on raised beds for 3–4 weeks. Clear, sweet fruit for filter and single-origin espresso." }),
+  green("green-mandheling-g1", "Mandheling G1 Triple-Picked", "Sumatra", "Tapanuli, Sumatra Utara", "1.100–1.500 m", "Giling basah (wet-hulled)", "Sigararutang, Typica",
+    { grade: "Grade 1 TP", screen: "17+", moisture: 12.5, cup: 83, bulkIdrKg: 155_000, bulkUsdKg: 9.8, kgAvailable: 2400 },
+    ["Tanah", "Cedar", "Cokelat hitam"], ["Earthy", "Cedar", "Dark chocolate"],
+    { id: "Disortir tangan tiga kali untuk mengurangi cacat. Profil Sumatra yang tebal dan earthy.",
+      en: "Hand-sorted three times to minimise defects. The heavy, earthy Sumatran profile importers ask for." }),
+  green("green-java-preanger", "Java Preanger", "Jawa", "Pangalengan, Jawa Barat", "1.300–1.600 m", "Washed", "Sigararutang, Lini S, Typica",
+    { grade: "Grade 1", screen: "16+", moisture: 12, cup: 84, bulkIdrKg: 175_000, bulkUsdKg: 11, kgAvailable: 900 },
+    ["Gula merah", "Jeruk", "Teh hitam"], ["Brown sugar", "Citrus", "Black tea"],
+    { id: "Kopi Priangan dari lereng Malabar. Bersih, manis, dan seimbang.",
+      en: "Preanger coffee from the slopes of Mount Malabar. Clean, sweet and balanced." }),
+  green("green-java-ijen", "Java Ijen", "Jawa", "Bondowoso, Jawa Timur", "1.200–1.500 m", "Washed", "Lini S, Typica",
+    { grade: "Grade 1", screen: "16+", moisture: 12, cup: 83, bulkIdrKg: 150_000, bulkUsdKg: 9.5, kgAvailable: 1500 },
+    ["Gula kelapa", "Kayu manis", "Kacang"], ["Coconut sugar", "Cinnamon", "Nutty"],
+    { id: "Dari dataran tinggi Ijen–Raung. Manis, bersih, sedikit berempah — andal untuk house blend.",
+      en: "From the Ijen–Raung plateau. Sweet, clean and gently spiced — a reliable house-blend base." }),
+  green("green-bali-kintamani-natural", "Bali Kintamani Natural", "Kintamani", "Bangli, Bali", "1.200–1.500 m", "Natural", "Kopyol, S795",
+    { grade: "Grade 1", screen: "16+", moisture: 11.5, cup: 85, bulkIdrKg: 190_000, bulkUsdKg: 12, kgAvailable: 700 },
+    ["Jeruk", "Madu", "Buah tropis"], ["Orange", "Honey", "Tropical fruit"],
+    { id: "Ditanam bersama jeruk di sistem subak abian Kintamani. Natural yang cerah dan manis.",
+      en: "Grown among citrus under Kintamani's subak abian farming system. A bright, sweet natural." }),
+  green("green-toraja-sapan", "Toraja Sapan", "Toraja", "Tana Toraja, Sulawesi", "1.500–1.800 m", "Washed", "S795, Typica",
+    { grade: "Grade 1", screen: "16+", moisture: 12, cup: 85, bulkIdrKg: 200_000, bulkUsdKg: 12.5, kgAvailable: 800 },
+    ["Karamel", "Rempah manis", "Kacang"], ["Caramel", "Sweet spice", "Nutty"],
+    { id: "Dari desa Sapan di ketinggian hampir 2.000 m. Kompleks, manis, body sedang.",
+      en: "From Sapan village at nearly 2,000 m. Complex and sweet with a medium body." }),
+  green("green-flores-bajawa", "Flores Bajawa", "Flores", "Ngada, Nusa Tenggara Timur", "1.300–1.600 m", "Semi-washed", "Lini S, Typica",
+    { grade: "Grade 1", screen: "16+", moisture: 12, cup: 84, bulkIdrKg: 170_000, bulkUsdKg: 10.8, kgAvailable: 1000 },
+    ["Cokelat susu", "Vanila", "Apel"], ["Milk chocolate", "Vanilla", "Apple"],
+    { id: "Tanah vulkanik Gunung Inerie. Body lembut, manis cokelat dan vanila.",
+      en: "Volcanic soil around Mount Inerie. Smooth body with chocolate and vanilla sweetness." }),
+  green("green-papua-wamena", "Papua Wamena", "Papua", "Lembah Baliem, Papua", "1.500–2.000 m", "Washed", "Typica",
+    { grade: "Grade 1", screen: "16+", moisture: 12, cup: 85, bulkIdrKg: 220_000, bulkUsdKg: 13.8, kgAvailable: 400 },
+    ["Cokelat", "Buah kering", "Rempah"], ["Chocolate", "Dried fruit", "Spice"],
+    { id: "Typica tua dari Lembah Baliem, ditanam tanpa pupuk kimia. Jumlah terbatas.",
+      en: "Heirloom Typica from the Baliem Valley, grown without chemical fertilisers. Limited volume." }),
+  green("green-temanggung-fine-robusta", "Fine Robusta Temanggung", "Jawa", "Temanggung, Jawa Tengah", "700–900 m", "Natural", "Robusta",
+    { grade: "Fine Robusta", screen: "16+", moisture: 12.5, cup: 82, bulkIdrKg: 75_000, bulkUsdKg: 4.8, kgAvailable: 3000 },
+    ["Kacang panggang", "Cokelat", "Gula aren"], ["Roasted peanut", "Chocolate", "Palm sugar"],
+    { id: "Robusta petik merah yang diproses teliti — manis dan tebal, untuk blend espresso dan kopi susu.",
+      en: "Red-cherry-picked robusta, carefully processed — sweet and heavy, for espresso blends and milk coffee." }),
 ];
 
+/** Placeholder product for a partner roaster (200 g / 500 g / 1 kg). */
+function partner(
+  brand: string, slug: string, name: string, kind: "single" | "blend", origin: string, region: string, process: string, varietal: string,
+  roast: Roast, notesId: string[], notesEn: string[], idr200: number, usd200: number, badge?: "new" | "best",
+): Product {
+  return {
+    slug, name, brand, kind, origin, region, altitude: "", process, varietal, roast,
+    notes: { id: notesId, en: notesEn },
+    description: {
+      id: "Contoh produk — ganti dengan deskripsi asli dari roaster di back office.",
+      en: "Sample listing — replace with the roaster's own description in the back office.",
+    },
+    badge, added: "2026-11-30", sizes: sizes(idr200, usd200, [12, 6, 3]),
+  };
+}
+
+/** Green-bean lot: 1 kg and 5 kg sample bags in the cart; 60 kg sacks per kg on quote (MOQ 60 kg). */
+function green(
+  slug: string, name: string, origin: string, region: string, altitude: string, process: string, varietal: string,
+  spec: Pick<GreenSpec, "grade" | "screen" | "moisture" | "cup" | "bulkIdrKg" | "bulkUsdKg" | "kgAvailable">,
+  notesId: string[], notesEn: string[], description: Bi,
+): Product {
+  const idr = (kg: number, markup: number) => Math.round((spec.bulkIdrKg * kg * markup) / 1000) * 1000;
+  const usd = (kg: number, markup: number) => Math.round(spec.bulkUsdKg * kg * markup) - 0.01;
+  return {
+    slug, name, brand: "akar-coffee", kind: "green", origin, region, altitude, process, varietal, roast: "light",
+    green: { ...spec, crop: "2026", moqKg: 60, sackKg: 60 },
+    notes: { id: notesId, en: notesEn }, description, added: "2026-11-30",
+    sizes: [
+      { grams: 1000, price: { idr: idr(1, 1.4), usd: usd(1, 1.4) }, stock: 20 },
+      { grams: 5000, price: { idr: idr(5, 1.25), usd: usd(5, 1.25) }, stock: 8 },
+    ],
+  };
+}

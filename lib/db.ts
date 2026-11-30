@@ -2,7 +2,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool, types } from "pg";
 import { env } from "./env";
-import { resetAdmin, seed } from "./seed";
+import { catalogV2, resetAdmin, seed } from "./seed";
 
 // COUNT/SUM return int8/numeric as strings by default — amounts here fit in JS numbers.
 types.setTypeParser(20, (v) => Number(v));
@@ -170,7 +170,63 @@ CREATE TABLE IF NOT EXISTS order_events (
 
 // Later schema changes go here, idempotent (ADD COLUMN IF NOT EXISTS …). Runs on every cold start.
 const MIGRATIONS = /* sql */ `
-SELECT 1;
+-- international shipping: zones of countries, services (economy / express) and a weight table per zone × service
+CREATE TABLE IF NOT EXISTS ship_zones (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  countries TEXT NOT NULL DEFAULT '', -- ISO-2 codes, comma separated
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS ship_services (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name_en TEXT NOT NULL,
+  name_id TEXT NOT NULL,
+  eta_en TEXT NOT NULL DEFAULT '',
+  eta_id TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+-- price_usd for a parcel up to max_grams (chargeable weight incl. packaging)
+CREATE TABLE IF NOT EXISTS ship_rates (
+  id SERIAL PRIMARY KEY,
+  zone_id INTEGER NOT NULL REFERENCES ship_zones(id) ON DELETE CASCADE,
+  service_id INTEGER NOT NULL REFERENCES ship_services(id) ON DELETE CASCADE,
+  max_grams INTEGER NOT NULL,
+  price_usd NUMERIC(10,2) NOT NULL,
+  UNIQUE (zone_id, service_id, max_grams)
+);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS country_code TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_service TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_grams INTEGER;
+
+-- green beans: products with kind = 'green'; sample bags are normal variants, sacks are quoted per kg
+ALTER TABLE products ADD COLUMN IF NOT EXISTS grade TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS screen_size TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS moisture_pct NUMERIC(4,1);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS cup_score NUMERIC(4,1);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS crop_year TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS bulk_price_idr_kg INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS bulk_price_usd_kg NUMERIC(10,2);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS moq_kg INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS bulk_kg_available INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS sack_kg INTEGER;
+
+-- wholesale quote requests from /wholesale. status: new → replied → won / lost
+CREATE TABLE IF NOT EXISTS wholesale_inquiries (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  email TEXT,
+  phone TEXT,
+  country TEXT,
+  terms TEXT,
+  items TEXT NOT NULL DEFAULT '[]', -- [{ productId, name, kg }]
+  message TEXT,
+  region TEXT NOT NULL DEFAULT 'intl',
+  status TEXT NOT NULL DEFAULT 'new',
+  created_at TEXT NOT NULL DEFAULT ${NOW}
+);
 `;
 
 // ---------- connection ----------
@@ -243,6 +299,8 @@ async function init() {
     const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM users");
     if (rows[0].n === 0) await ctx.run({ client, skipReady: true }, () => seed());
     else if (env("ADMIN_RESET") === "1") await ctx.run({ client, skipReady: true }, () => resetAdmin());
+    // one-time catalog update (real roasters, green beans, shipping table); no-op once done
+    await ctx.run({ client, skipReady: true }, () => catalogV2());
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});

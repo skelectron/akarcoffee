@@ -23,6 +23,14 @@ export type Brand = {
   active: boolean;
 };
 
+export type Kind = "single" | "blend" | "green";
+
+/** Green-bean lot specs (kind = "green"). Sacks are sold per kg on quote; sample bags are normal sizes. */
+export type GreenSpec = {
+  grade: string; screen: string; moisture: number | null; cup: number | null; crop: string;
+  bulkPrice: Price | null; moqKg: number | null; kgAvailable: number | null; sackKg: number | null;
+};
+
 export type Size = { id: number; sku: string; grams: number; price: Price; cost: number; stock: number; reorderLevel: number; active: boolean };
 
 export type Product = {
@@ -30,7 +38,8 @@ export type Product = {
   slug: string;
   name: string;
   brand: Brand;
-  kind: "single" | "blend";
+  kind: Kind;
+  green: GreenSpec | null;
   origin: string;
   region: string;
   altitude: string;
@@ -51,9 +60,11 @@ type BrandRow = {
   tagline_id: string; tagline_en: string; story_id: string; story_en: string; supply_mode: SupplyMode; commission_pct: number; active: number;
 };
 type ProductRow = {
-  id: number; slug: string; name: string; brand_id: number; kind: "single" | "blend"; origin: string; region: string; altitude: string;
+  id: number; slug: string; name: string; brand_id: number; kind: Kind; origin: string; region: string; altitude: string;
   process: string; varietal: string; roast: Roast; notes_id: string; notes_en: string; description_id: string; description_en: string;
   badge: "new" | "best" | null; supply_mode: SupplyMode | null; active: number; added: string;
+  grade: string | null; screen_size: string | null; moisture_pct: number | null; cup_score: number | null; crop_year: string | null;
+  bulk_price_idr_kg: number | null; bulk_price_usd_kg: number | null; moq_kg: number | null; bulk_kg_available: number | null; sack_kg: number | null;
 };
 type VariantRow = { id: number; product_id: number; sku: string; grams: number; price_idr: number; price_usd: number; cost_idr: number; stock: number; reorder_level: number; active: number };
 
@@ -61,6 +72,12 @@ const toBrand = (r: BrandRow): Brand => ({
   id: r.id, slug: r.slug, name: r.name, city: r.city, since: r.since, own: !!r.own, color: r.color,
   tagline: { id: r.tagline_id, en: r.tagline_en }, story: { id: r.story_id, en: r.story_en },
   supplyMode: r.supply_mode, commissionPct: Number(r.commission_pct), active: !!r.active,
+});
+const num = (v: unknown) => (v == null ? null : Number(v));
+const toGreen = (r: ProductRow): GreenSpec => ({
+  grade: r.grade ?? "", screen: r.screen_size ?? "", moisture: num(r.moisture_pct), cup: num(r.cup_score), crop: r.crop_year ?? "",
+  bulkPrice: r.bulk_price_idr_kg || r.bulk_price_usd_kg ? { idr: Number(r.bulk_price_idr_kg ?? 0), usd: Number(r.bulk_price_usd_kg ?? 0) } : null,
+  moqKg: num(r.moq_kg), kgAvailable: num(r.bulk_kg_available), sackKg: num(r.sack_kg),
 });
 const splitNotes = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -78,7 +95,8 @@ export async function getBrand(slug: string): Promise<Brand | undefined> {
 
 // ---------- products ----------
 
-export type Filter = { brand?: string; origin?: string; roast?: string; process?: string; q?: string; sort?: string; includeInactive?: boolean };
+/** kind: "green" = green beans only, "all" = everything; default = roasted coffee only (admin with includeInactive sees all). */
+export type Filter = { brand?: string; origin?: string; roast?: string; process?: string; kind?: string; q?: string; sort?: string; includeInactive?: boolean };
 
 export async function listProducts(f: Filter = {}): Promise<Product[]> {
   const inactive = !!f.includeInactive;
@@ -103,7 +121,7 @@ export async function listProducts(f: Filter = {}): Promise<Product[]> {
     const sizes = byProduct.get(r.id) ?? [];
     if (!brand || (!inactive && !sizes.length)) continue; // hidden roaster, or nothing to sell
     list.push({
-      id: r.id, slug: r.slug, name: r.name, brand, kind: r.kind, origin: r.origin, region: r.region, altitude: r.altitude,
+      id: r.id, slug: r.slug, name: r.name, brand, kind: r.kind, green: r.kind === "green" ? toGreen(r) : null, origin: r.origin, region: r.region, altitude: r.altitude,
       process: r.process, varietal: r.varietal, roast: r.roast,
       notes: { id: splitNotes(r.notes_id), en: splitNotes(r.notes_en) },
       description: { id: r.description_id, en: r.description_en },
@@ -111,9 +129,11 @@ export async function listProducts(f: Filter = {}): Promise<Product[]> {
     });
   }
 
+  const kind = f.kind === "green" || f.kind === "all" ? f.kind : inactive ? "all" : "roasted";
   const q = f.q?.trim().toLowerCase();
   list = list.filter(
     (p) =>
+      (kind === "all" || (kind === "green" ? p.kind === "green" : p.kind !== "green")) &&
       (!f.brand || p.brand.slug === f.brand) &&
       (!f.origin || p.origin === f.origin) &&
       (!f.roast || p.roast === f.roast) &&
@@ -138,12 +158,20 @@ export async function listProducts(f: Filter = {}): Promise<Product[]> {
 }
 
 export async function getProduct(slug: string): Promise<Product | undefined> {
-  return (await listProducts()).find((p) => p.slug === slug);
+  return (await listProducts({ kind: "all" })).find((p) => p.slug === slug);
+}
+
+/** Green-bean lots for the wholesale catalog, including lots whose sample bags are sold out. */
+export async function listGreenLots(): Promise<Product[]> {
+  return (await listProducts({ kind: "green", includeInactive: true }))
+    .filter((p) => p.active && p.brand.active)
+    .map((p) => ({ ...p, sizes: p.sizes.filter((s) => s.active) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Filter options built from what is actually for sale. */
-export async function facets() {
-  const products = await listProducts();
+export async function facets(kind?: string) {
+  const products = await listProducts({ kind });
   return {
     origins: [...new Set(products.map((p) => p.origin).filter(Boolean))],
     processes: [...new Set(products.map((p) => p.process.split(" (")[0]).filter(Boolean))],

@@ -1,17 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { placeOrder } from "../actions";
+import { useEffect, useState, useTransition } from "react";
+import { getShippingOptions, placeOrder } from "../actions";
 import { ItemThumb } from "@/components/store/CartDrawer";
 import { useCart } from "@/components/store/cart";
 import { WhatsAppIcon } from "@/components/store/Icons";
 import { useRegion } from "@/components/store/region";
-import { grams, money } from "@/lib/format";
+import { COUNTRIES } from "@/lib/countries";
+import { grams, money, usd } from "@/lib/format";
+import type { ShipQuote } from "@/lib/shipping";
 
 /**
  * Checkout: the order is saved (prices + stock checked on the server), then the buyer lands on their
  * order page with bank details / shipping status and a button to send the order on WhatsApp.
+ * Worldwide: shipping options come from the zone × weight table and are recomputed on the server.
  */
 export default function CheckoutPage() {
   const { items, subtotal, ready, clear } = useCart();
@@ -21,7 +24,36 @@ export default function CheckoutPage() {
   const [pending, start] = useTransition();
   const id = region === "id";
   const freeShip = id && site.freeShippingIdr > 0 && subtotal.idr >= site.freeShippingIdr;
-  const shippingText = id ? (freeShip ? t.shippingFree : t.shippingLater) : t.shippingIntl;
+
+  // worldwide shipping quote
+  const [country, setCountry] = useState("");
+  const [quote, setQuote] = useState<ShipQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [service, setService] = useState("");
+  const cartKey = items.map((i) => `${i.variantId}x${i.qty}`).join(",");
+  useEffect(() => {
+    if (id || !country || !ready || !cartKey) return setQuote(null);
+    let live = true;
+    setQuoting(true);
+    getShippingOptions(country, items.map((i) => ({ variantId: i.variantId, qty: i.qty })))
+      .then((q) => {
+        if (!live) return;
+        setQuote(q);
+        setService((s) => (q.options.some((o) => o.code === s) ? s : (q.options[0]?.code ?? "")));
+      })
+      .catch(() => live && setQuote(null))
+      .finally(() => live && setQuoting(false));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, country, ready, cartKey]);
+  const option = quote?.options.find((o) => o.code === service) ?? null;
+  const shippingText = id
+    ? freeShip ? t.shippingFree : t.shippingLater
+    : !country ? t.shipChoose : quoting ? t.shipCalculating : option ? usd(option.price) : t.shippingIntl;
+  const total = id ? money(subtotal, region) : usd(subtotal.usd + (option?.price ?? 0));
+  const totalOpen = id ? !freeShip : !option;
 
   if (ready && items.length === 0) {
     return (
@@ -39,8 +71,10 @@ export default function CheckoutPage() {
     start(async () => {
       const r = await placeOrder({
         items: items.map((i) => ({ variantId: i.variantId, qty: i.qty, grind: i.grind })),
-        customer: { name: f.name, phone: f.phone, email: f.email, address: f.address, city: f.city, state: f.state, postalCode: f.postal, country: f.country },
+        customer: { name: f.name, phone: f.phone, email: f.email, address: f.address, city: f.city, state: f.state, postalCode: f.postal, country: COUNTRIES.find((c) => c.code === country)?.name },
         notes: f.notes,
+        countryCode: id ? undefined : country,
+        shippingService: id || !option ? undefined : option.code,
       });
       if (!r.ok) return setError(r.error);
       clear();
@@ -76,7 +110,12 @@ export default function CheckoutPage() {
             {!id && (
               <div>
                 <label className="label" htmlFor="country">{t.country} *</label>
-                <input id="country" name="country" required className="field" autoComplete="country-name" />
+                <select id="country" name="country" required value={country} onChange={(e) => setCountry(e.target.value)} className="field" autoComplete="country">
+                  <option value="">{t.selectCountry}</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code} suppressHydrationWarning>{c.name}</option>
+                  ))}
+                </select>
               </div>
             )}
             <div>
@@ -120,7 +159,27 @@ export default function CheckoutPage() {
           <div className="space-y-2 border-t border-linen pt-4 text-sm">
             <div className="flex justify-between"><span className="text-muted">{t.subtotal}</span><span>{money(subtotal, region)}</span></div>
             <div className="flex justify-between"><span className="text-muted">{t.shipping}</span><span>{shippingText}</span></div>
-            <div className="flex justify-between border-t border-linen pt-2 text-base font-medium text-bark"><span>{t.total}</span><span>{money(subtotal, region)}{freeShip || !ready ? "" : " +"}</span></div>
+            {!id && quote && quote.options.length > 0 && (
+              <fieldset className="space-y-2 pt-1">
+                <legend className="mb-1 text-xs uppercase tracking-wider text-muted">{t.shipMethod}</legend>
+                {quote.options.map((o) => (
+                  <label key={o.code} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${service === o.code ? "border-bark bg-cream" : "border-linen"}`}>
+                    <input type="radio" name="service" value={o.code} checked={service === o.code} onChange={() => setService(o.code)} className="accent-bark" />
+                    <span className="flex-1">
+                      <span className="block text-bark">{o.name.en}</span>
+                      <span className="block text-xs text-muted">{o.eta.en}</span>
+                    </span>
+                    <span>{usd(o.price)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {!id && quote && !quoting && (
+              <p className="text-xs text-muted">
+                {quote.options.length ? t.shipWeight((quote.grams / 1000).toFixed(1)) : t[`shipReason_${quote.reason ?? "no-zone"}`]}
+              </p>
+            )}
+            <div className="flex justify-between border-t border-linen pt-2 text-base font-medium text-bark"><span>{t.total}</span><span>{total}{totalOpen && ready ? " +" : ""}</span></div>
           </div>
           {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <button className="btn-primary w-full" disabled={!ready || pending}><WhatsAppIcon /> {pending ? "…" : t.placeOrder}</button>
